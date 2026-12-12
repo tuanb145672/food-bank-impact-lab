@@ -1,7 +1,9 @@
 # Dev stack on sample data: SQL Server stand-in for Primarius + the gateway.
 #   cp .env.example .env   # set SA_PASSWORD and MCP_READER_PASSWORD (strong), never commit .env
 #   docker compose up --build
-# Demo page http://localhost:8000  ·  MCP endpoint http://localhost:8001/mcp
+# Sign-in is required here (it's SQL Server). Create the first account before the first start:
+#   docker compose run --rm gateway python -m gateway.users add <your-name> --admin
+# Web http://localhost:8000  ·  MCP endpoint for Claude http://localhost:8000/mcp (personal key)
 services:
   audit-perms:
     # The mcp_audit volume starts out owned by root, but SQL Server runs as user mssql (10001) and must
@@ -49,26 +51,10 @@ services:
       AUDIT_DB_PATH: /app/var/gateway_audit.db
       PUBLIC_URL: ${PUBLIC_URL:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-      ADMIN_KEY: ${ADMIN_KEY:-}   # empty: a random key is printed in this service's log
-    ports: ["127.0.0.1:8000:8000"]   # this computer only; see SECURITY.md "Network"
-    volumes: ["gateway_var:/app/var"]   # audit log shared with the mcp service
+      SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in .env}
+    volumes: ["gateway_var:/app/var"]   # accounts (users.json) and the audit log survive restarts
+    ports: ["127.0.0.1:8000:8000"]   # this computer only (dev stack); see SECURITY.md "Network"
     command: ["python", "-m", "gateway.web"]
-
-  mcp:
-    build: .
-    depends_on: { init: { condition: service_completed_successfully } }
-    environment:
-      GATEWAY_BACKEND: sqlserver
-      MSSQL_SERVER: sqlserver,1433
-      MSSQL_DATABASE: PrimariusDev
-      MSSQL_USER: mcp_reader
-      MSSQL_PASSWORD: ${MCP_READER_PASSWORD}
-      MSSQL_TRUST_SERVER_CERTIFICATE: "true"
-      AUDIT_DB_PATH: /app/var/gateway_audit.db
-      GATEWAY_MCP_HOST: 0.0.0.0   # inside the container; the port mapping above keeps it local
-    ports: ["127.0.0.1:8001:8001"]   # this computer only; no sign-in yet
-    volumes: ["gateway_var:/app/var"]   # same audit log as the admin page
-    command: ["python", "-m", "gateway.mcp_server"]
 
 volumes:
   mcp_audit:

@@ -1,0 +1,25 @@
+{% extends "base.html" %}{% from "_icons.html" import icon %}{% block body %}
+<section class="hero">
+  <div class="eyebrow">{{ icon('spark',14) }}Use it inside Claude</div>
+  <h1>Ask Claude about partner orders</h1>
+  <p>Add Partner Desk as a custom connector in Claude. Then just ask: "What changed in order SO900236?" or "When does P-035's truck really come?"</p>
+</section>
+<div class="grid g2x">
+  <div class="card" style="margin:0"><h2>{{ icon('arrow',18) }}Server URL</h2>
+    <div class="mono" style="background:var(--sunk);padding:12px;border-radius:12px;word-break:break-all;font-size:15px">{{ url }}</div></div>
+  <div class="card" style="margin:0"><h2>{{ icon('lock',18) }}API key</h2>
+    {% if not needs_key %}<p class="muted" style="margin:0">None needed. Choose <b>No sign-in</b>.</p>
+    {% elif mcp_key %}<div class="mono" style="background:var(--sunk);padding:12px;border-radius:12px;word-break:break-all;font-size:15px">{{ mcp_key }}</div><p class="muted small" style="margin:8px 0 0">Sign-in method: <b>API key</b>, sent as <b>Authorization: Bearer</b>.</p>
+    {% elif login_mode %}<p class="muted" style="margin:0">Use <b>your own</b> connector key. Your admin gives it to you when they create your account (<span class="mono">python -m gateway.users add</span>).</p><p class="muted small" style="margin:8px 0 0">Sign-in method: <b>API key</b>, sent as <b>Authorization: Bearer</b>.</p>
+    {% else %}<p class="muted" style="margin:0">Ask the Partner Desk team for the key.</p>{% endif %}</div>
+</div>
+<h3>Steps</h3>
+<div class="list">
+  <div class="item"><span class="item-ic t-green"><b>1</b></span><div class="item-main"><div class="item-title">Open claude.ai (or the Claude desktop app) and sign in</div></div></div>
+  <div class="item"><span class="item-ic t-green"><b>2</b></span><div class="item-main"><div class="item-title">Go to Customize → Connectors → + Add → Add custom connector</div><div class="item-sub">Team or Enterprise plan: an owner adds it under Organization settings → Connectors, then members click Connect.</div></div></div>
+  <div class="item"><span class="item-ic t-green"><b>3</b></span><div class="item-main"><div class="item-title">Paste the server URL, click Continue, name it "Partner Desk"</div></div></div>
+  <div class="item"><span class="item-ic t-green"><b>4</b></span><div class="item-main"><div class="item-title">{{ 'Pick API key, sent as Authorization: Bearer, and paste the key' if needs_key else 'Pick No sign-in' }}, then Add</div></div></div>
+  <div class="item"><span class="item-ic t-amber">{{ icon('spark',18) }}</span><div class="item-main"><div class="item-title">Start a chat and ask</div><div class="item-sub">"Why is order SO900236 short?" · "Which partners had trucks come back this week?" · "Try to delete P-035's orders" (it gets blocked)</div></div></div>
+</div>
+<p class="muted small" style="margin-top:14px">{{ icon('shield',13) }} Read-only, invented sample data. Free Claude accounts can add one custom connector. Every lookup shows on the admin page.</p>
+{% endblock %}

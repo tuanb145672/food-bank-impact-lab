@@ -13,19 +13,33 @@ import secrets
 import socket
 import time
 from pathlib import Path
+from urllib.parse import quote
+
+from contextlib import asynccontextmanager
 
 import segno
+from mcp.server.transport_security import TransportSecuritySettings
 from fastapi import FastAPI, Form, Request
-from fastapi.responses import HTMLResponse, PlainTextResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 
 from . import ask as ask_mod
+from . import mcp_server
+from . import users
 from .audit import read_db_audit
 from .config import settings
 from .tools import Gateway, RateLimited
 from .views import VIEWS
 
-app = FastAPI(title="Primarius read-only gateway (demo)", docs_url=None, redoc_url=None, openapi_url=None)
+@asynccontextmanager
+async def lifespan(_app):
+    # Runs the MCP session manager for the /mcp endpoint served by this same app.
+    async with mcp_server.mcp.session_manager.run():
+        yield
+
+
+app = FastAPI(title="Primarius read-only gateway (demo)", docs_url=None, redoc_url=None, openapi_url=None,
+              lifespan=lifespan)
 templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 # PUBLIC_DEMO=1 when the demo is reachable from outside the office (e.g. through a tunnel):
 # it refuses to run against anything but the sample-data database.
@@ -37,7 +51,33 @@ if PUBLIC_DEMO and settings.backend != "sqlite":
 ADMIN_KEY = os.environ.get("ADMIN_KEY", "") or secrets.token_urlsafe(9)
 PUBLIC_URL_FILE = Path(settings.audit_db_path).parent / "public_url"
 
+# MCP_API_KEY locks the /mcp endpoint (for Claude custom connectors). Claude sends it as
+# "Authorization: Bearer <key>". Without it, /mcp is open: only acceptable on sample data.
+MCP_API_KEY = os.environ.get("MCP_API_KEY", "")
+
+# Sign-in with username + password (web) and a personal key per person (Claude connector).
+# Always on against a real database (GATEWAY_BACKEND=sqlserver); optional for the sample data.
+REQUIRE_LOGIN = settings.backend == "sqlserver" or os.environ.get("REQUIRE_LOGIN", "").lower() in {"1", "true", "yes"}
+if settings.backend == "sqlserver" and os.environ.get("REQUIRE_LOGIN", "").lower() in {"0", "false", "no"}:
+    raise SystemExit("Sign-in can't be turned off when connected to a real database.")
+if REQUIRE_LOGIN and not users.has_users():
+    raise SystemExit("Sign-in is on but there are no accounts yet. Create one first:\n"
+                     "  python -m gateway.users add <your-name> --admin")
+PUBLIC_PATHS = {"/login", "/health", "/favicon.ico"}
+_failed: dict[str, list[float]] = {}
+
 gw = Gateway()
+mcp_server._gw = gw  # MCP tools share the same database pool, cache and audit log
+
+# Serve the MCP server at /mcp on this app, so one https address works for phones and for Claude.
+# Stateless JSON responses: simplest for Claude's connector and for tunnels. Host checks are off
+# because the public hostname changes; the API key check below is what protects the endpoint.
+_mcp_app = mcp_server.mcp.streamable_http_app(
+    streamable_http_path="/mcp", stateless_http=True, json_response=True, host=settings.host,
+    transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
+)
+for _route in _mcp_app.routes:
+    app.router.routes.append(_route)
 
 MAX_BODY = 64 * 1024
 RANGES = {"24h": 86400, "7d": 7 * 86400, "30d": 30 * 86400}
@@ -77,31 +117,113 @@ def lan_url() -> str:
     return f"http://{ip}:{settings.web_port}"
 
 
+def _bearer(request: Request) -> str:
+    auth = request.headers.get("authorization", "")
+    return auth[7:].strip() if auth.lower().startswith("bearer ") else request.headers.get("x-api-key", "")
+
+
 @app.middleware("http")
 async def identify(request: Request, call_next):
-    """Demo mode has no sign-in: each browser gets a random ID so the admin page can tell users apart."""
+    """Works out who is asking. With sign-in on: a session cookie (web) or a personal key (/mcp).
+    Demo mode without sign-in: each browser gets a random ID so the admin page can tell users apart."""
     if int(request.headers.get("content-length") or 0) > MAX_BODY:
         return PlainTextResponse("Request too large", status_code=413)
+    path = request.url.path
+
+    if path.rstrip("/") == "/mcp":
+        who = None
+        if REQUIRE_LOGIN:
+            who = users.user_for_key(_bearer(request))
+            ok = who is not None
+        else:
+            ok = not MCP_API_KEY or secrets.compare_digest(_bearer(request).encode(), MCP_API_KEY.encode())
+        if not ok:
+            gw.audit.log(user="connector", kind="auth_failure", channel="mcp", reason="missing or wrong key")
+            return JSONResponse({"error": "unauthorized"}, status_code=401, headers={"WWW-Authenticate": "Bearer"})
+        token = mcp_server.current_user.set(who["user"] if who else None)
+        try:
+            return await call_next(request)
+        finally:
+            mcp_server.current_user.reset(token)
+
+    if REQUIRE_LOGIN:
+        user = users.read_session(request.cookies.get("pd_session", ""))
+        if not user and path not in PUBLIC_PATHS:
+            if request.method == "GET":
+                return RedirectResponse(f"/login?next={quote(str(request.url.path) + ('?' + request.url.query if request.url.query else ''))}",
+                                        status_code=303)
+            return PlainTextResponse("Please sign in.", status_code=401)
+        request.state.user = user or "signed-out"
+        request.state.admin = bool(user) and users.is_admin(user)
+        return await call_next(request)
+
     uid = request.cookies.get("demo_user")
     new = not uid or len(uid) > 40
     if new:
         uid = "phone-" + secrets.token_hex(3)
     request.state.user = uid
+    request.state.admin = False
     response = await call_next(request)
-    if new and request.url.path not in ("/health", "/qr.svg", "/favicon.ico"):
+    if new and path not in ("/health", "/qr.svg", "/favicon.ico"):
         response.set_cookie("demo_user", uid, max_age=86400, httponly=True, samesite="lax")
         gw.audit.log(user=uid, kind="session_start", channel="web", session=uid)
     return response
 
 
 def is_admin(request: Request) -> bool:
+    if REQUIRE_LOGIN:
+        return getattr(request.state, "admin", False)
     given = request.query_params.get("key") or request.cookies.get("admin_key") or ""
     return secrets.compare_digest(given.encode(), ADMIN_KEY.encode())
 
 
+def _https(request: Request) -> bool:
+    return request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https"
+
+
+@app.get("/login", response_class=HTMLResponse)
+def login_page(request: Request, next: str = "/"):
+    if not REQUIRE_LOGIN:
+        return RedirectResponse("/", status_code=303)
+    return templates.TemplateResponse(request, "login.html", ctx(request, next=next, error=""))
+
+
+@app.post("/login", response_class=HTMLResponse)
+def login_post(request: Request, username: str = Form(""), password: str = Form(""), next: str = Form("/")):
+    if not REQUIRE_LOGIN:
+        return RedirectResponse("/", status_code=303)
+    name = username.strip().lower()
+    now = time.time()
+    recent = [t for t in _failed.get(name, []) if now - t < 900]
+    if len(recent) >= 5:
+        gw.audit.log(user=name or "unknown", kind="auth_failure", channel="web", reason="locked: too many tries")
+        return templates.TemplateResponse(request, "login.html", ctx(request, next=next,
+                                          error="Too many tries. Wait 15 minutes or ask an admin."), status_code=429)
+    who = users.check_login(name, password)
+    if not who:
+        _failed[name] = recent + [now]
+        gw.audit.log(user=name or "unknown", kind="auth_failure", channel="web", reason="wrong username or password")
+        return templates.TemplateResponse(request, "login.html", ctx(request, next=next,
+                                          error="That username and password don't match."), status_code=401)
+    _failed.pop(name, None)
+    gw.audit.log(user=who["user"], kind="session_start", channel="web", session=who["user"])
+    target = next if next.startswith("/") and not next.startswith("//") else "/"
+    resp = RedirectResponse(target, status_code=303)
+    resp.set_cookie("pd_session", users.make_session(who["user"]), max_age=users.SESSION_HOURS * 3600,
+                    httponly=True, samesite="lax", secure=_https(request))
+    return resp
+
+
+@app.get("/logout")
+def logout():
+    resp = RedirectResponse("/login" if REQUIRE_LOGIN else "/", status_code=303)
+    resp.delete_cookie("pd_session")
+    return resp
+
+
 def ctx(request: Request, **kw) -> dict:
-    return {"request": request, "user": request.state.user, "ask_enabled": ask_mod.enabled(),
-            "backend": gw.backend.name, "show_admin": is_admin(request), **kw}
+    return {"request": request, "user": getattr(request.state, "user", ""), "ask_enabled": ask_mod.enabled(),
+            "backend": gw.backend.name, "show_admin": is_admin(request), "login_mode": REQUIRE_LOGIN, **kw}
 
 
 def call(request: Request, name: str, *args, **kwargs) -> dict:
@@ -211,6 +333,17 @@ def admin_export(request: Request, range: str = "30d"):
                     headers={"Content-Disposition": f'attachment; filename="gateway-audit-{range}.csv"'})
 
 
+@app.get("/connect", response_class=HTMLResponse)
+def connect(request: Request):
+    """How to add this as a custom connector in Claude. The key only shows for the team (admin key)."""
+    resp = templates.TemplateResponse(request, "connect.html", ctx(request, url=lan_url() + "/mcp",
+                                      mcp_key="" if REQUIRE_LOGIN else (MCP_API_KEY if is_admin(request) else ""),
+                                      needs_key=REQUIRE_LOGIN or bool(MCP_API_KEY)))
+    if ADMIN_KEY and request.query_params.get("key"):
+        resp.set_cookie("admin_key", ADMIN_KEY, max_age=86400, httponly=True, samesite="lax")
+    return resp
+
+
 @app.get("/qr", response_class=HTMLResponse)
 def qr(request: Request):
     return templates.TemplateResponse(request, "qr.html", ctx(request, url=lan_url()))
@@ -235,7 +368,9 @@ def fmt_ts(ts: float) -> str:
 def main() -> None:
     import uvicorn
 
-    print(f"\n  Demo page:  {lan_url()}\n  QR code:    {lan_url()}/qr\n  Admin:      {lan_url()}/admin?key={ADMIN_KEY}   (team only)\n")
+    admin = f"{lan_url()}/admin" if REQUIRE_LOGIN else f"{lan_url()}/admin?key={ADMIN_KEY}   (team only)"
+    print(f"\n  Demo page:  {lan_url()}\n  QR code:    {lan_url()}/qr\n  Admin:      {admin}"
+          f"\n  MCP:        {lan_url()}/mcp{'  (API key required)' if MCP_API_KEY else ''}\n")
     uvicorn.run(app, host=settings.host, port=settings.web_port, log_level="warning")
 
 

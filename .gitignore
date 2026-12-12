@@ -18,3 +18,5 @@ dist/
 # Gateway runtime files (demo database, audit log)
 var/
 .pytest_cache/
+# ...but the settings template has no secrets and should be shared
+!.env.example

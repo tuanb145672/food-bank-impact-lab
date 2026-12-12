@@ -211,8 +211,9 @@ textarea.code:focus{box-shadow:0 0 0 4px rgba(244,163,64,.25);border-color:var(-
     {% if show_admin %}<a href="/admin" class="{{ 'on' if path=='/admin' }}">{{ icon('chart',16) }}Admin</a>{% endif %}
   </nav>
   <span class="ro-badge">{{ icon('lock',13) }}Read-only</span>
+  {% if login_mode and user and user != 'signed-out' %}<a class="ro-badge" style="color:#fff" href="/logout" title="Sign out">{{ icon('users',13) }}{{ user }} · Sign out</a>{% endif %}
 </div></header>
-<div class="strip"><span>{{ icon('shield',13) }}Sample data · read-only, nothing can change an order</span></div>
+<div class="strip"><span>{{ icon('shield',13) }}{{ 'Sample data · ' if backend == 'sqlite-demo' else '' }}read-only, nothing can change an order</span></div>
 <main>{% block body %}{% endblock %}
 <p class="foot">Partner Desk · Houston Claude Code Impact Lab · read-only gateway to Primarius (demo) · you're {{ user }}</p></main>
 <nav class="tabs">

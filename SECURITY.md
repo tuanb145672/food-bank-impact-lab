@@ -35,9 +35,12 @@ The `mcp` views leave out partner phone numbers, private partner addresses, anyt
 ## Network
 
 - Office network and VPN only. **Never expose the gateway to the public internet.**
-- The MCP endpoint listens on `127.0.0.1` unless `GATEWAY_MCP_HOST` says otherwise, and the Docker stack publishes both ports on `127.0.0.1` only. `/admin` always needs a key: `ADMIN_KEY`, or a random one printed at start.
+- **Sign-in is required against a real database** and can't be turned off there. The gateway won't start without at least one account. Staff use a username and password on the web pages (PBKDF2-SHA256 hashes in `var/users.json`, locked for 15 minutes after 5 wrong tries, 12-hour sessions) and a personal connector key for Claude (stored only as a hash). Every query is logged under the person's name.
+- The standalone `python -m gateway.mcp_server` has no sign-in, so it refuses to serve a real database over HTTP. Use `python -m gateway.web`, which serves `/mcp` with personal keys.
+- The sample-data demo can run without sign-in (`scripts/public_demo.sh` uses one shared key instead). Stop it after the demo.
+- Microsoft 365 / Entra ID single sign-on would replace the gateway's own accounts in a later phase.
+- The Docker dev stack publishes its ports on `127.0.0.1` only. Without sign-in (sample data), `/admin` always needs a key: `ADMIN_KEY`, or a random one printed at start. The standalone `python -m gateway.mcp_server` listens on `127.0.0.1` unless `GATEWAY_MCP_HOST` says otherwise.
 - Free-form SQL may not use table hints (`WITH (TABLOCKX)`, `HOLDLOCK`, `NOLOCK` …) or `OPTION (...)`: hints on a view lock the Primarius tables under it until the rollback.
-- Demo mode has **no sign-in**. Run it only on a trusted Wi-Fi and stop it after the demo. Microsoft 365 / Entra ID sign-in is the next phase.
 - Request bodies are capped at 64 KB on the demo page (4 MB, the SDK default, on the MCP endpoint). Each user is limited to 60 tool calls a minute, and Ask Claude to 20 questions a minute across everyone.
 
 ## If a write attempt shows up on the admin page
