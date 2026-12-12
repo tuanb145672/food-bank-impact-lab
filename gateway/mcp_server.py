@@ -133,7 +133,7 @@ def main() -> None:
     if "--stdio" in sys.argv:
         mcp.run("stdio")
     else:
-        mcp.run("streamable-http", host=settings.host, port=settings.mcp_port, stateless_http=False)
+        mcp.run("streamable-http", host=settings.mcp_host, port=settings.mcp_port, stateless_http=False)
 
 
 if __name__ == "__main__":

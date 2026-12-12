@@ -35,6 +35,12 @@ BLOCKED = [
     "SELECT xp_cmdshell('dir')",
     "WAITFOR DELAY '00:00:10'",
     "SELECT 1 WAITFOR DELAY '00:00:10'",
+    "SELECT * FROM mcp.orders WITH (TABLOCKX, HOLDLOCK)",
+    "SELECT * FROM mcp.orders WITH (UPDLOCK)",
+    "SELECT * FROM mcp.orders WITH (NOLOCK)",
+    "SELECT o.* FROM mcp.orders o JOIN mcp.partners p WITH (XLOCK) ON p.partner_id = o.partner_id",
+    "SELECT * FROM (SELECT * FROM mcp.orders WITH (TABLOCK)) x",
+    "SELECT * FROM mcp.orders OPTION (MAXDOP 64)",
     "",
     "this is not sql",
 ]

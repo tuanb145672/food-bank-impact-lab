@@ -24,7 +24,7 @@ An MCP server lets Claude (Claude Code or Claude Desktop) query Primarius **read
    (On an older Intel Mac, add `--only-binary=cryptography,pydantic-core,cffi,rpds-py` if `cryptography` fails to build.)
 2. `.venv/bin/python -m gateway.web`
 3. Open the printed `/qr` address on a laptop screen. People scan it with a phone on the same Wi-Fi.
-4. Try partner `P-035`, order `SO900143`, or the "Try to delete orders" button. Then open `/admin` to see the blocked write attempt.
+4. Try partner `P-035`, order `SO900143`, or the "Try to delete orders" button. Then open the printed `/admin?key=…` address to see the blocked write attempt.
 
 Optional: `export ANTHROPIC_API_KEY=...` before step 2 turns on the **Ask Claude** box.
 
@@ -33,7 +33,7 @@ Optional: `export ANTHROPIC_API_KEY=...` before step 2 turns on the **Ask Claude
 **Connect Claude to the MCP server (sample data):**
 
 ```bash
-.venv/bin/python -m gateway.mcp_server          # Streamable HTTP on http://<host>:8001/mcp
+.venv/bin/python -m gateway.mcp_server          # Streamable HTTP on http://127.0.0.1:8001/mcp (GATEWAY_MCP_HOST to change)
 claude mcp add --transport http primarius http://localhost:8001/mcp
 ```
 

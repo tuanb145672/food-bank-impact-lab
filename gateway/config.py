@@ -59,7 +59,10 @@ class Settings:
     # Folder where SQL Server writes the write-attempt audit files (sql/03_audit_write_attempts.sql).
     db_audit_dir: str = field(default_factory=lambda: os.environ.get("DB_AUDIT_DIR", ""))
 
+    # The phone demo page listens on every interface so phones on the same Wi-Fi can reach it.
     host: str = field(default_factory=lambda: os.environ.get("GATEWAY_HOST", "0.0.0.0"))
+    # The MCP endpoint has no sign-in yet, so it listens on this computer only unless told otherwise.
+    mcp_host: str = field(default_factory=lambda: os.environ.get("GATEWAY_MCP_HOST", "127.0.0.1"))
     web_port: int = field(default_factory=lambda: int(os.environ.get("GATEWAY_WEB_PORT", 8000)))
     mcp_port: int = field(default_factory=lambda: int(os.environ.get("GATEWAY_MCP_PORT", 8001)))
     # Optional: lets the demo page's "Ask Claude" box work. Leave unset to hide it.

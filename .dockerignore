@@ -1,0 +1,9 @@
+# Keep secrets, local state and dev files out of the image.
+.env
+.env.*
+var/
+.git/
+.venv/
+.pytest_cache/
+**/__pycache__/
+tests/

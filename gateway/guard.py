@@ -88,6 +88,14 @@ def check(sql: str, allowed_views: set[str]) -> GuardResult:
                            reason=f"Only SELECT is allowed (got {stmt.key.upper()}).")
     if stmt.find(exp.Into):
         return GuardResult(False, kind="write_attempt", reason="SELECT INTO is not allowed.")
+    # Table hints (TABLOCKX, HOLDLOCK, UPDLOCK, ...) take locks on the tables under the views
+    # and hold them until rollback, which can block Primarius users. Query options (MAXDOP,
+    # RECOMPILE, ...) change how hard the server works. Neither is needed to read.
+    if stmt.find(exp.WithTableHint):
+        return GuardResult(False, kind="blocked_query",
+                           reason="Table hints such as WITH (TABLOCKX) or WITH (NOLOCK) are not allowed.")
+    if stmt.find(exp.QueryOption):
+        return GuardResult(False, kind="blocked_query", reason="OPTION (...) query hints are not allowed.")
 
     cte_names = {c.alias_or_name.lower() for c in stmt.find_all(exp.CTE)}
     for table in stmt.find_all(exp.Table):

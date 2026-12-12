@@ -35,6 +35,8 @@ The `mcp` views leave out partner phone numbers, private partner addresses, anyt
 ## Network
 
 - Office network and VPN only. **Never expose the gateway to the public internet.**
+- The MCP endpoint listens on `127.0.0.1` unless `GATEWAY_MCP_HOST` says otherwise, and the Docker stack publishes both ports on `127.0.0.1` only. `/admin` always needs a key: `ADMIN_KEY`, or a random one printed at start.
+- Free-form SQL may not use table hints (`WITH (TABLOCKX)`, `HOLDLOCK`, `NOLOCK` …) or `OPTION (...)`: hints on a view lock the Primarius tables under it until the rollback.
 - Demo mode has **no sign-in**. Run it only on a trusted Wi-Fi and stop it after the demo. Microsoft 365 / Entra ID sign-in is the next phase.
 - Request bodies are capped at 64 KB on the demo page (4 MB, the SDK default, on the MCP endpoint). Each user is limited to 60 tool calls a minute, and Ask Claude to 20 questions a minute across everyone.
 

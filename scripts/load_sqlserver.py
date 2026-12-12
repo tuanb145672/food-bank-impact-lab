@@ -54,16 +54,18 @@ def main():
         print(f"loaded {source}: {len(body)} rows")
     con.close()
     for script, extra in [("01_create_mcp_schema_and_views.sql", []),
-                          ("02_create_readonly_login.sql", ["-v", f"MCP_READER_PASSWORD={os.environ['MCP_READER_PASSWORD']}", f"PRIMARIUS_DB={DB}"]),
+                          ("02_create_readonly_login.sql", ["-v", f"PRIMARIUS_DB={DB}"]),  # MCP_READER_PASSWORD comes from the environment
                           ("03_audit_write_attempts.sql", ["-v", f"AUDIT_DIR={AUDIT_DIR}"])]:
         text = (ROOT / "sql" / script).read_text()
         if script.startswith("03"):  # Linux container paths use forward slashes
             text = text.replace("$(AUDIT_DIR)\\", "$(AUDIT_DIR)/")
         tmp = Path("/tmp") / script
         tmp.write_text(text)
-        cmd = ["sqlcmd", "-C", "-b", "-S", SERVER.replace(",", ","), "-U", "sa", "-P", SA, "-d", DB, "-i", str(tmp)] + extra
+        # Passwords go through the environment, never argv: sqlcmd reads SQLCMDPASSWORD for -U sa and
+        # takes scripting variables such as $(MCP_READER_PASSWORD) from environment variables.
+        cmd = ["sqlcmd", "-C", "-b", "-S", SERVER, "-U", "sa", "-d", DB, "-i", str(tmp)] + extra
         print("running", script)
-        subprocess.run(cmd, check=True)
+        subprocess.run(cmd, check=True, env={**os.environ, "SQLCMDPASSWORD": SA})
     print("dev Primarius stand-in ready")
 
 

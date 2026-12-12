@@ -33,7 +33,8 @@ PUBLIC_DEMO = os.environ.get("PUBLIC_DEMO", "").lower() in {"1", "true", "yes"}
 if PUBLIC_DEMO and settings.backend != "sqlite":
     raise SystemExit("PUBLIC_DEMO is on: the demo may only run on the sample-data database (GATEWAY_BACKEND=sqlite).")
 # ADMIN_KEY locks /admin. Open it once with /admin?key=<ADMIN_KEY>; a cookie remembers it.
-ADMIN_KEY = os.environ.get("ADMIN_KEY", "")
+# With no ADMIN_KEY set, a random one is made at start and printed, so /admin is never open to everyone.
+ADMIN_KEY = os.environ.get("ADMIN_KEY", "") or secrets.token_urlsafe(9)
 PUBLIC_URL_FILE = Path(settings.audit_db_path).parent / "public_url"
 
 gw = Gateway()
@@ -94,8 +95,6 @@ async def identify(request: Request, call_next):
 
 
 def is_admin(request: Request) -> bool:
-    if not ADMIN_KEY:
-        return True
     given = request.query_params.get("key") or request.cookies.get("admin_key") or ""
     return secrets.compare_digest(given.encode(), ADMIN_KEY.encode())
 
@@ -198,7 +197,7 @@ def admin(request: Request, range: str = "24h"):
               "queue": gw.backend.queue_depth, "max_concurrent": settings.max_concurrent}
     resp = templates.TemplateResponse(request, "admin.html", ctx(request, s=s, range=range, ranges=RANGES,
                                                                  health=health, fmt_ts=fmt_ts))
-    if ADMIN_KEY and request.query_params.get("key"):
+    if request.query_params.get("key"):
         resp.set_cookie("admin_key", ADMIN_KEY, max_age=86400, httponly=True, samesite="lax")
     return resp
 
@@ -236,7 +235,7 @@ def fmt_ts(ts: float) -> str:
 def main() -> None:
     import uvicorn
 
-    print(f"\n  Demo page:  {lan_url()}\n  QR code:    {lan_url()}/qr\n  Admin:      {lan_url()}/admin\n")
+    print(f"\n  Demo page:  {lan_url()}\n  QR code:    {lan_url()}/qr\n  Admin:      {lan_url()}/admin?key={ADMIN_KEY}   (team only)\n")
     uvicorn.run(app, host=settings.host, port=settings.web_port, log_level="warning")
 
 
