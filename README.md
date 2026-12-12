@@ -203,5 +203,5 @@ Do these in order. Steps 1–3 need the food bank's database admin (DBA), in-hou
 
 ## Team
 
-- Christian Arceo (@HomeTownHer0), optional x402 payment rail on Solana (`gateway/payments_x402/`, off by default, changes no core files): lets an AI agent pay for and complete a request in one step, with no account or invoice, which could make ordering simpler. Setup in [docs/x402.md](docs/x402.md).
+- Christian Arceo (@HomeTownHer0), optional x402 payment rail on Solana (`gateway/payments_x402/`, off by default, changes no core files): lets an AI agent pay for and complete a request in one step, with no account or invoice, which could make ordering simpler. The payer chooses how: an agent can pay automatically within a spend cap, or a person can approve each payment in their own wallet first. Setup in [docs/x402.md](docs/x402.md).
 - [Name], [what you did]
