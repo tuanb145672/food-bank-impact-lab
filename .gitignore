@@ -1,0 +1,17 @@
+# Secrets: never commit keys (SUBMITTING.md)
+.env
+.env.*
+*.key
+*.pem
+secrets*
+# Answer keys and raw data stay out of the repo
+answer-keys/
+# OS / editor / build
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*
+node_modules/
+__pycache__/
+.venv/
+dist/
