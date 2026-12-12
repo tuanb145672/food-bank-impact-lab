@@ -1,6 +1,6 @@
 # Primarius read-only gateway
 
-**Team:** [team name]
+**Team:** HungryHouston
 **Problem:** Partner ordering
 **Built at:** Houston Claude Code Impact Lab, December 12, 2026
 
