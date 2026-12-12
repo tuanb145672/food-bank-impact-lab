@@ -24,7 +24,8 @@ from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Red
 from fastapi.templating import Jinja2Templates
 
 from . import ask as ask_mod
-from . import mcp_server
+from . import mcp_server, partner_mcp
+from .partner_tools import ChangeRequests, PartnerDesk, default_requests_path
 from . import users
 from .audit import read_db_audit
 from .config import settings
@@ -34,7 +35,7 @@ from .views import VIEWS
 @asynccontextmanager
 async def lifespan(_app):
     # Runs the MCP session manager for the /mcp endpoint served by this same app.
-    async with mcp_server.mcp.session_manager.run():
+    async with mcp_server.mcp.session_manager.run(), partner_mcp.mcp.session_manager.run():
         yield
 
 
@@ -76,6 +77,17 @@ _mcp_app = mcp_server.mcp.streamable_http_app(
     transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
 )
 for _route in _mcp_app.routes:
+    app.router.routes.append(_route)
+
+# Partner self-service connector at /partner-mcp: each partner's key only ever sees that partner's data.
+change_requests = ChangeRequests(default_requests_path(gw))
+partner_mcp.desk = PartnerDesk(gw, change_requests)
+mcp_server.change_requests = change_requests
+_partner_app = partner_mcp.mcp.streamable_http_app(
+    streamable_http_path="/partner-mcp", stateless_http=True, json_response=True, host=settings.host,
+    transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
+)
+for _route in _partner_app.routes:
     app.router.routes.append(_route)
 
 MAX_BODY = 64 * 1024
@@ -129,11 +141,23 @@ async def identify(request: Request, call_next):
         return PlainTextResponse("Request too large", status_code=413)
     path = request.url.path
 
+    if path.rstrip("/") == "/partner-mcp":
+        # Always needs a partner's own key, in every mode. The key decides which partner this is.
+        who = users.user_for_key(_bearer(request))
+        if not who or who.get("role") != "partner" or not who.get("partner_id"):
+            gw.audit.log(user="partner-connector", kind="auth_failure", channel="partner", reason="missing or wrong partner key")
+            return JSONResponse({"error": "unauthorized"}, status_code=401, headers={"WWW-Authenticate": "Bearer"})
+        token = partner_mcp.current_partner.set(who["partner_id"])
+        try:
+            return await call_next(request)
+        finally:
+            partner_mcp.current_partner.reset(token)
+
     if path.rstrip("/") == "/mcp":
         who = None
         if REQUIRE_LOGIN:
             who = users.user_for_key(_bearer(request))
-            ok = who is not None
+            ok = who is not None and who.get("role") != "partner"  # partner keys only work on /partner-mcp
         else:
             ok = not MCP_API_KEY or secrets.compare_digest(_bearer(request).encode(), MCP_API_KEY.encode())
         if not ok:
@@ -334,10 +358,36 @@ def admin_export(request: Request, range: str = "30d"):
                     headers={"Content-Disposition": f'attachment; filename="gateway-audit-{range}.csv"'})
 
 
+@app.get("/requests", response_class=HTMLResponse)
+def requests_page(request: Request, status: str = "new"):
+    """Staff review partners' change requests. Changes are made in Primarius by staff, not here."""
+    if not (REQUIRE_LOGIN or is_admin(request)):
+        return PlainTextResponse("Staff only.", status_code=403)
+    rows = change_requests.list(status=None if status == "all" else status)
+    counts = {s: len(change_requests.list(status=s)) for s in ("new", "done", "declined")}
+    return templates.TemplateResponse(request, "requests.html", ctx(request, rows=rows, status=status,
+                                      counts=counts, fmt_ts=fmt_ts))
+
+
+@app.post("/requests/{req_id}")
+def requests_update(request: Request, req_id: int, status: str = Form(...), note: str = Form("")):
+    if not (REQUIRE_LOGIN or is_admin(request)):
+        return PlainTextResponse("Staff only.", status_code=403)
+    try:
+        change_requests.set_status(req_id, status, by=getattr(request.state, "user", "staff"), note=note)
+    except ValueError as e:
+        return PlainTextResponse(str(e), status_code=400)
+    gw.audit.log(user=getattr(request.state, "user", "staff"), kind="query", channel="web", tool="change_request",
+                 statement=f"request {req_id} -> {status}", reason=note[:200])
+    return RedirectResponse("/requests", status_code=303)
+
+
 @app.get("/connect", response_class=HTMLResponse)
 def connect(request: Request):
     """How to add this as a custom connector in Claude. The key only shows for the team (admin key)."""
     resp = templates.TemplateResponse(request, "connect.html", ctx(request, url=lan_url() + "/mcp",
+                                      partner_url=lan_url() + "/partner-mcp",
+                                      demo_partner_keys=_demo_partner_keys() if is_admin(request) else [],
                                       mcp_key="" if REQUIRE_LOGIN else (MCP_API_KEY if is_admin(request) else ""),
                                       needs_key=REQUIRE_LOGIN or bool(MCP_API_KEY)))
     if ADMIN_KEY and request.query_params.get("key"):
@@ -360,6 +410,14 @@ def qr_svg():
 @app.get("/health")
 def health():
     return {"ok": gw.backend.ping(), "backend": gw.backend.name}
+
+
+def _demo_partner_keys() -> list[tuple[str, str]]:
+    """Demo only: keys scripts/public_demo.sh created for sample partners (var/demo_partner_keys.txt)."""
+    f = PUBLIC_URL_FILE.parent / "demo_partner_keys.txt"
+    if REQUIRE_LOGIN or not f.exists():
+        return []
+    return [tuple(line.split(" ", 1)) for line in f.read_text().split("\n") if " " in line]
 
 
 def fmt_ts(ts: float) -> str:

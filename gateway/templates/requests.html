@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% from "_icons.html" import icon %}{% block body %}
+<div class="row" style="flex-wrap:wrap;margin-bottom:16px"><div style="flex:1;min-width:220px"><h1>Change requests</h1>
+<div class="muted">Sent by partners from Claude instead of calling. Make the change in Primarius, then mark it done.</div></div>
+<div class="seg">{% for k, label in [('new','New'),('done','Done'),('declined','Declined'),('all','All')] %}<a href="/requests?status={{ k }}" class="{{ 'on' if k==status }}">{{ label }}{% if k in counts %} · {{ counts[k] }}{% endif %}</a>{% endfor %}</div></div>
+{% if not rows %}<div class="ok">{{ icon('check') }}Nothing here. {{ 'No new requests.' if status == 'new' else '' }}</div>{% endif %}
+<div class="list">{% for r in rows %}
+<div class="item"><span class="item-ic {{ 't-amber' if r.status=='new' else 't-green' if r.status=='done' else 't-rose' }}">{{ icon('clock' if r.status=='new' else 'check' if r.status=='done' else 'x',18) }}</span>
+<div class="item-main">
+  <div class="item-title"><a href="/partner?id={{ r.partner_id }}">{{ r.partner_id }}</a>{% if r.order_no %} · <a href="/order?no={{ r.order_no }}">{{ r.order_no }}</a>{% endif %}
+    {% if r.status=='new' %}<span class="pill warn">{{ icon('clock') }}New</span>{% elif r.status=='done' %}<span class="pill good">{{ icon('check') }}Done</span>{% else %}<span class="pill crit">{{ icon('x') }}Declined</span>{% endif %}
+    <span class="muted small" style="font-weight:500;margin-left:auto">{{ fmt_ts(r.ts) }}</span></div>
+  <div class="quote">{{ icon('quote',16) }}<div>“{{ r.request }}”</div></div>
+  {% if r.status != 'new' %}<div class="item-sub" style="margin-top:6px">{{ r.status|capitalize }} by {{ r.handled_by }}{% if r.staff_note %}: {{ r.staff_note }}{% endif %}</div>
+  {% else %}<form method="post" action="/requests/{{ r.id }}" class="row stack" style="margin-top:10px;flex-wrap:wrap">
+    <input name="note" placeholder="Note for the partner (optional), e.g. 'Added 2 cs eggs'" style="flex:1;min-width:200px">
+    <button class="btn" name="status" value="done">{{ icon('check',16) }}Done</button>
+    <button class="btn ghost" name="status" value="declined">{{ icon('x',16) }}Decline</button></form>{% endif %}
+</div></div>{% endfor %}</div>
+<p class="muted small" style="text-align:center;margin-top:16px">{{ icon('lock',13) }} Requests never change Primarius. A staff member makes every change.</p>
+{% endblock %}

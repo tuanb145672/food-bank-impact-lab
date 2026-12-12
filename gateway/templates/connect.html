@@ -1,17 +1,25 @@
 {% extends "base.html" %}{% from "_icons.html" import icon %}{% block body %}
 <section class="hero">
   <div class="eyebrow">{{ icon('spark',14) }}Use it inside Claude</div>
-  <h1>Ask Claude about partner orders</h1>
+  <h1>Use Partner Desk inside Claude</h1>
   <p>Add Partner Desk as a custom connector in Claude. Then just ask: "What changed in order SO900236?" or "When does P-035's truck really come?"</p>
 </section>
 <div class="grid g2x">
-  <div class="card" style="margin:0"><h2>{{ icon('arrow',18) }}Server URL</h2>
+  <div class="card" style="margin:0"><h2>{{ icon('arrow',18) }}Staff server URL</h2>
     <div class="mono" style="background:var(--sunk);padding:12px;border-radius:12px;word-break:break-all;font-size:15px">{{ url }}</div></div>
   <div class="card" style="margin:0"><h2>{{ icon('lock',18) }}API key</h2>
     {% if not needs_key %}<p class="muted" style="margin:0">None needed. Choose <b>No sign-in</b>.</p>
     {% elif mcp_key %}<div class="mono" style="background:var(--sunk);padding:12px;border-radius:12px;word-break:break-all;font-size:15px">{{ mcp_key }}</div><p class="muted small" style="margin:8px 0 0">Sign-in method: <b>API key</b>, sent as <b>Authorization: Bearer</b>.</p>
     {% elif login_mode %}<p class="muted" style="margin:0">Use <b>your own</b> connector key. Your admin gives it to you when they create your account (<span class="mono">python -m gateway.users add</span>).</p><p class="muted small" style="margin:8px 0 0">Sign-in method: <b>API key</b>, sent as <b>Authorization: Bearer</b>.</p>
     {% else %}<p class="muted" style="margin:0">Ask the Partner Desk team for the key.</p>{% endif %}</div>
+</div>
+<div class="card" style="margin-top:16px;border:1.5px solid #b9e6c2"><h2>{{ icon('building',18) }}For partner agencies</h2>
+  <p class="muted" style="margin:0 0 10px">Partners add their <b>own</b> connector. It only ever shows their own orders and deliveries, and lets them send change requests to staff instead of calling.</p>
+  <div class="mono" style="background:var(--sunk);padding:12px;border-radius:12px;word-break:break-all;font-size:15px">{{ partner_url }}</div>
+  <p class="muted small" style="margin:8px 0 0">Sign-in method: <b>API key</b> (Authorization: Bearer), using the partner's own key from <span class="mono">python -m gateway.users add-partner P-035</span>.</p>
+  {% if demo_partner_keys %}<h3 style="margin-top:14px">Demo partner keys (sample data)</h3>
+  <div class="list">{% for pid, key in demo_partner_keys %}<div class="item"><div class="item-main"><div class="item-title">{{ pid }}</div><div class="mono" style="word-break:break-all">{{ key }}</div></div></div>{% endfor %}</div>{% endif %}
+  <p class="small" style="margin:10px 0 0">Try: <i>"Where's my truck tomorrow?"</i> · <i>"Why was my last order short?"</i> · <i>"Please add 2 cases of eggs to my next order"</i></p>
 </div>
 <h3>Steps</h3>
 <div class="list">

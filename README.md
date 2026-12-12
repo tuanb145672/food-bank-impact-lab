@@ -58,6 +58,7 @@ Or let Claude Code start it over stdio itself:
 - Phone demo page plus QR code. Optional "Ask Claude" using the same tools.
 - Sign-in: username and password for the web pages, a personal key per person for Claude. Always on against a real database (see [Sign-in and accounts](#sign-in-and-accounts)).
 - Claude custom connector at `/mcp` on the same address as the web pages
+- Partner connector at `/partner-mcp`: each partner sees only its own orders, deliveries and change requests (tested), and sends change requests that staff approve on `/requests`
 
 **Written but not yet run against SQL Server** (no Docker on the build laptop):
 
@@ -86,6 +87,16 @@ Or let Claude Code start it over stdio itself:
 ```
 
 `tools.py` holds the tools, shared by the web pages, the MCP endpoint and Ask Claude. In demo mode, `db.py` attaches a SQLite file built from the CSVs, read-only, under the schema name `mcp`, so the same `SELECT ... FROM mcp.orders` works on both.
+
+## Partners use it from Claude
+
+Partner agencies can check their own orders in Claude instead of phoning the food bank. Each partner adds its **own connector** at `https://<gateway address>/partner-mcp`, with its own key.
+
+- **Only its own data.** The key decides which partner it is. No partner tool takes a partner ID, so a partner can't ask about anyone else. Another partner's order number answers "not found". There's no free-form SQL for partners.
+- **What a partner can ask:** "Where's my truck tomorrow?" (`my_delivery`), "Why was my order short?" (`what_changed`, `my_order`), "What can I order?" (`food_list`), "What's on file for us?" (`my_agency`), "Show my orders" (`my_orders`).
+- **Changes without a phone call.** "Please add 2 cases of eggs" becomes a **change request** (`request_change`). It goes to a queue that staff see on the **Requests** page (`/requests`) and in Claude (`list_change_requests`). Staff make the change in Primarius, then mark it done or declined with a note. The partner sees the answer with `my_change_requests`. **Nothing a partner does changes Primarius.**
+- **Create a partner's key:** `python -m gateway.users add-partner P-035`. It prints the key once; give it to the partner privately. To cut access: `new-key p-035` or `remove p-035`. Partner accounts can't sign in to the staff web pages.
+- **Partners need Claude** (a free account allows one custom connector). Partners without Claude still get their answers the usual way, by phone.
 
 ## Sign-in and accounts
 

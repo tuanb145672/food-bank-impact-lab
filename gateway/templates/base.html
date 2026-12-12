@@ -208,6 +208,7 @@ textarea.code:focus{box-shadow:0 0 0 4px rgba(244,163,64,.25);border-color:var(-
     <a href="/order" class="{{ 'on' if path=='/order' }}">{{ icon('box',16) }}Orders</a>
     <a href="/food" class="{{ 'on' if path=='/food' }}">{{ icon('apple',16) }}Food list</a>
     <a href="/sql" class="{{ 'on' if path=='/sql' }}">{{ icon('code',16) }}Query</a>
+    {% if show_admin or login_mode %}<a href="/requests" class="{{ 'on' if path=='/requests' }}">{{ icon('quote',16) }}Requests</a>{% endif %}
     {% if show_admin %}<a href="/admin" class="{{ 'on' if path=='/admin' }}">{{ icon('chart',16) }}Admin</a>{% endif %}
   </nav>
   <span class="ro-badge">{{ icon('lock',13) }}Read-only</span>

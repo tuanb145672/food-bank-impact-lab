@@ -135,6 +135,19 @@ async def query_views(sql: str, ctx: Context = None) -> dict:
     return await _call("query_views", ctx, sql)
 
 
+change_requests = None  # set by web.py
+
+
+@mcp.tool(annotations=RO)
+async def list_change_requests(status: str = "new", ctx: Context = None) -> dict:
+    """Change requests partners sent through their own Claude connector (status: new, done, declined, all).
+    Staff make any change in Primarius themselves, then mark the request done on the /requests page."""
+    if change_requests is None:
+        return {"error": "Change requests are only available when running python -m gateway.web."}
+    rows = await anyio.to_thread.run_sync(lambda: change_requests.list(status=None if status == "all" else status))
+    return {"rows": rows, "note": "Requests only. Nothing has been changed in Primarius."}
+
+
 def main() -> None:
     if settings.backend == "sqlserver" and "--stdio" not in sys.argv:
         sys.exit("This standalone MCP server has no sign-in. Against a real database, run\n"

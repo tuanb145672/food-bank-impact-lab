@@ -10,6 +10,7 @@ Manage accounts from a terminal in this folder:
     python -m gateway.users passwd maria         # set a new password
     python -m gateway.users new-key maria        # new connector key (old one stops working)
     python -m gateway.users remove maria
+    python -m gateway.users add-partner P-035    # a partner agency: prints its connector key (no web login)
 """
 
 from __future__ import annotations
@@ -74,7 +75,8 @@ def _key_hash(key: str) -> str:
 
 
 def has_users() -> bool:
-    return bool(_load())
+    """True when at least one staff account exists (partner accounts can't sign in to the web pages)."""
+    return any(r.get("role") != "partner" for r in _load().values())
 
 
 def add_user(username: str, password: str, admin: bool = False) -> str:
@@ -95,6 +97,23 @@ def add_user(username: str, password: str, admin: bool = False) -> str:
     return key
 
 
+def add_partner(partner_id: str) -> str:
+    """Create a connector-only account for one partner agency. Its key can only ever see that partner's data."""
+    pid = partner_id.strip().upper()
+    if not re.fullmatch(r"P-\d{3}", pid):
+        raise ValueError("Partner IDs look like P-035.")
+    username = pid.lower()
+    key = "pp_" + secrets.token_urlsafe(24)
+    with _lock:
+        data = _load()
+        if username in data:
+            raise ValueError(f"{pid} already has an account. Use new-key {username} to replace its key.")
+        data[username] = {"pw": "!", "key": _key_hash(key), "admin": False, "role": "partner",
+                          "partner_id": pid, "created": int(time.time())}
+        _save(data)
+    return key
+
+
 def set_password(username: str, password: str) -> None:
     if len(password) < MIN_PASSWORD:
         raise ValueError(f"Passwords need at least {MIN_PASSWORD} characters.")
@@ -105,9 +124,9 @@ def set_password(username: str, password: str) -> None:
 
 
 def new_key(username: str) -> str:
-    key = "pd_" + secrets.token_urlsafe(24)
     with _lock:
         data = _load()
+        key = ("pp_" if data[username].get("role") == "partner" else "pd_") + secrets.token_urlsafe(24)
         data[username]["key"] = _key_hash(key)
         _save(data)
     return key
@@ -127,6 +146,8 @@ def check_login(username: str, password: str) -> dict | None:
     """Returns {"user":..., "admin":...} or None. Takes the same time whether or not the user exists."""
     username = (username or "").strip().lower()
     rec = _load().get(username)
+    if rec and rec.get("role") == "partner":
+        rec = None  # partner accounts use the Claude connector only, never the staff web pages
     ok = _check_pw(password or "", rec["pw"] if rec else _DUMMY)
     return {"user": username, "admin": bool(rec.get("admin"))} if rec and ok else None
 
@@ -137,7 +158,8 @@ def user_for_key(key: str) -> dict | None:
     h = _key_hash(key)
     for name, rec in _load().items():
         if hmac.compare_digest(rec.get("key", ""), h):
-            return {"user": name, "admin": bool(rec.get("admin"))}
+            return {"user": name, "admin": bool(rec.get("admin")), "role": rec.get("role", "staff"),
+                    "partner_id": rec.get("partner_id")}
     return None
 
 
@@ -172,7 +194,8 @@ def read_session(cookie: str) -> str | None:
     try:
         username, exp, sig = (cookie or "").split("|")
         good = hmac.new(_secret(), f"{username}|{exp}".encode(), hashlib.sha256).hexdigest()
-        if hmac.compare_digest(sig, good) and int(exp) > time.time() and username in _load():
+        rec = _load().get(username)
+        if hmac.compare_digest(sig, good) and int(exp) > time.time() and rec and rec.get("role") != "partner":
             return username
     except ValueError:
         pass
@@ -192,20 +215,27 @@ def main(argv: list[str] | None = None) -> None:
     sub = ap.add_subparsers(dest="cmd", required=True)
     a = sub.add_parser("add"); a.add_argument("username"); a.add_argument("--admin", action="store_true")
     sub.add_parser("list")
+    sub.add_parser("add-partner").add_argument("partner_id")
     for c in ("passwd", "new-key", "remove"):
         sub.add_parser(c).add_argument("username")
     args = ap.parse_args(argv)
     data = _load()
-    if args.cmd != "add" and args.cmd != "list" and args.username not in data:
+    if args.cmd not in ("add", "list", "add-partner") and args.username not in data:
         sys.exit(f"No user {args.username}.")
     try:
         if args.cmd == "add":
             key = add_user(args.username, _ask_password(), args.admin)
             print(f"Added {args.username}{' (admin)' if args.admin else ''}.\n"
                   f"Their Claude connector key (shown once, give it to them privately):\n  {key}")
+        elif args.cmd == "add-partner":
+            key = add_partner(args.partner_id)
+            print(f"Added partner {args.partner_id.upper()}.\n"
+                  f"Its Claude connector key (shown once; give it to the partner privately):\n  {key}\n"
+                  f"Connector URL: https://<gateway address>/partner-mcp")
         elif args.cmd == "list":
             for name, rec in sorted(data.items()):
-                print(f"{name}{'  (admin)' if rec.get('admin') else ''}")
+                tag = "  (admin)" if rec.get("admin") else f"  (partner {rec['partner_id']})" if rec.get("role") == "partner" else ""
+                print(f"{name}{tag}")
             if not data:
                 print("No users yet. Add one: python -m gateway.users add <name> --admin")
         elif args.cmd == "passwd":

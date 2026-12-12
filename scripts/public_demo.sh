@@ -14,6 +14,23 @@ export MCP_API_KEY="${MCP_API_KEY:-$(python3 -c 'import secrets; print(secrets.t
 export GATEWAY_RATE_LIMIT_PER_MIN="${GATEWAY_RATE_LIMIT_PER_MIN:-300}"
 rm -f var/public_url var/tunnel.log
 
+# Demo partner keys for sample partners, so people in the room can try the partner connector.
+# Kept in var/demo_partner_keys.txt (git-ignored). Sample data only.
+.venv/bin/python - <<'PY'
+from pathlib import Path
+from gateway import users
+out = Path("var/demo_partner_keys.txt")
+lines = []
+for pid in ("P-035", "P-062", "P-055"):
+    try:
+        key = users.add_partner(pid)
+    except ValueError:
+        key = users.new_key(pid.lower())
+    lines.append(f"{pid} {key}")
+out.write_text("\n".join(lines) + "\n")
+out.chmod(0o600)
+PY
+
 .venv/bin/python -m gateway.web & WEB=$!
 cloudflared tunnel --no-autoupdate --protocol http2 --url "http://localhost:${GATEWAY_WEB_PORT:-8000}" > var/tunnel.log 2>&1 & TUN=$!
 trap 'kill $WEB $TUN 2>/dev/null; rm -f var/public_url; echo "Stopped. The public address is gone."' EXIT INT TERM
@@ -29,6 +46,8 @@ echo "  Public demo:  $URL"
 echo "  Show the QR:  http://localhost:${GATEWAY_WEB_PORT:-8000}/qr   (points at the public address)"
 echo "  Admin (team only): $URL/admin?key=$ADMIN_KEY"
 echo "  Claude connector:  $URL/mcp   (API key, Authorization: Bearer $MCP_API_KEY)"
-echo "  Connector how-to (shows the key; team/projector only): $URL/connect?key=$ADMIN_KEY"
+echo "  Partner connector: $URL/partner-mcp   (each partner's own key; demo keys in var/demo_partner_keys.txt)"
+echo "  Connector how-to (shows the keys; team/projector only): $URL/connect?key=$ADMIN_KEY"
+echo "  Partner change requests (staff): $URL/requests?key=$ADMIN_KEY"
 echo "  Ctrl+C to stop."
 wait $WEB
