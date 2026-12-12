@@ -14,18 +14,30 @@ import socket
 import time
 from pathlib import Path
 
+from contextlib import asynccontextmanager
+
 import segno
+from mcp.server.transport_security import TransportSecuritySettings
 from fastapi import FastAPI, Form, Request
-from fastapi.responses import HTMLResponse, PlainTextResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.templating import Jinja2Templates
 
 from . import ask as ask_mod
+from . import mcp_server
 from .audit import read_db_audit
 from .config import settings
 from .tools import Gateway, RateLimited
 from .views import VIEWS
 
-app = FastAPI(title="Primarius read-only gateway (demo)", docs_url=None, redoc_url=None, openapi_url=None)
+@asynccontextmanager
+async def lifespan(_app):
+    # Runs the MCP session manager for the /mcp endpoint served by this same app.
+    async with mcp_server.mcp.session_manager.run():
+        yield
+
+
+app = FastAPI(title="Primarius read-only gateway (demo)", docs_url=None, redoc_url=None, openapi_url=None,
+              lifespan=lifespan)
 templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 # PUBLIC_DEMO=1 when the demo is reachable from outside the office (e.g. through a tunnel):
 # it refuses to run against anything but the sample-data database.
@@ -36,7 +48,22 @@ if PUBLIC_DEMO and settings.backend != "sqlite":
 ADMIN_KEY = os.environ.get("ADMIN_KEY", "")
 PUBLIC_URL_FILE = Path(settings.audit_db_path).parent / "public_url"
 
+# MCP_API_KEY locks the /mcp endpoint (for Claude custom connectors). Claude sends it as
+# "Authorization: Bearer <key>". Without it, /mcp is open: only acceptable on sample data.
+MCP_API_KEY = os.environ.get("MCP_API_KEY", "")
+
 gw = Gateway()
+mcp_server._gw = gw  # MCP tools share the same database pool, cache and audit log
+
+# Serve the MCP server at /mcp on this app, so one https address works for phones and for Claude.
+# Stateless JSON responses: simplest for Claude's connector and for tunnels. Host checks are off
+# because the public hostname changes; the API key check below is what protects the endpoint.
+_mcp_app = mcp_server.mcp.streamable_http_app(
+    streamable_http_path="/mcp", stateless_http=True, json_response=True, host=settings.host,
+    transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
+)
+for _route in _mcp_app.routes:
+    app.router.routes.append(_route)
 
 MAX_BODY = 64 * 1024
 RANGES = {"24h": 86400, "7d": 7 * 86400, "30d": 30 * 86400}
@@ -81,6 +108,16 @@ async def identify(request: Request, call_next):
     """Demo mode has no sign-in: each browser gets a random ID so the admin page can tell users apart."""
     if int(request.headers.get("content-length") or 0) > MAX_BODY:
         return PlainTextResponse("Request too large", status_code=413)
+    if request.url.path.rstrip("/") == "/mcp":
+        if MCP_API_KEY:
+            auth = request.headers.get("authorization", "")
+            given = auth[7:].strip() if auth.lower().startswith("bearer ") else request.headers.get("x-api-key", "")
+            if not secrets.compare_digest(given.encode(), MCP_API_KEY.encode()):
+                gw.audit.log(user="connector", kind="auth_failure", channel="mcp",
+                             reason="missing or wrong API key")
+                return JSONResponse({"error": "unauthorized"}, status_code=401,
+                                    headers={"WWW-Authenticate": "Bearer"})
+        return await call_next(request)
     uid = request.cookies.get("demo_user")
     new = not uid or len(uid) > 40
     if new:
@@ -212,6 +249,17 @@ def admin_export(request: Request, range: str = "30d"):
                     headers={"Content-Disposition": f'attachment; filename="gateway-audit-{range}.csv"'})
 
 
+@app.get("/connect", response_class=HTMLResponse)
+def connect(request: Request):
+    """How to add this as a custom connector in Claude. The key only shows for the team (admin key)."""
+    resp = templates.TemplateResponse(request, "connect.html", ctx(request, url=lan_url() + "/mcp",
+                                      mcp_key=MCP_API_KEY if is_admin(request) else "",
+                                      needs_key=bool(MCP_API_KEY)))
+    if ADMIN_KEY and request.query_params.get("key"):
+        resp.set_cookie("admin_key", ADMIN_KEY, max_age=86400, httponly=True, samesite="lax")
+    return resp
+
+
 @app.get("/qr", response_class=HTMLResponse)
 def qr(request: Request):
     return templates.TemplateResponse(request, "qr.html", ctx(request, url=lan_url()))
@@ -236,7 +284,8 @@ def fmt_ts(ts: float) -> str:
 def main() -> None:
     import uvicorn
 
-    print(f"\n  Demo page:  {lan_url()}\n  QR code:    {lan_url()}/qr\n  Admin:      {lan_url()}/admin\n")
+    print(f"\n  Demo page:  {lan_url()}\n  QR code:    {lan_url()}/qr\n  Admin:      {lan_url()}/admin"
+          f"\n  MCP:        {lan_url()}/mcp{'  (API key required)' if MCP_API_KEY else ''}\n")
     uvicorn.run(app, host=settings.host, port=settings.web_port, log_level="warning")
 
 

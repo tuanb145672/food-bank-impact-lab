@@ -40,6 +40,8 @@ claude mcp add --transport http primarius http://localhost:8001/mcp
 Or let Claude Code start it over stdio itself:
 `claude mcp add primarius -- /full/path/.venv/bin/python -m gateway.mcp_server --stdio` (run from this folder).
 
+**Use it inside Claude (claude.ai or Claude Desktop) as a custom connector:** run `scripts/public_demo.sh` and open the `/connect?key=…` link it prints for step-by-step instructions to show the room. In Claude: Customize → Connectors → + Add → Add custom connector, paste `https://<public address>/mcp`, choose **API key** (sent as `Authorization: Bearer`), and paste the key the script printed. Claude connects from Anthropic's cloud, so the server has to be on a public https address: fine for the sample data, and the API key keeps strangers out. Free accounts can add one custom connector; on Team/Enterprise an owner adds it for the organization.
+
 **SQL Server dev stack (needs Docker):** `cp .env.example .env`, set `SA_PASSWORD` and `MCP_READER_PASSWORD`, then `docker compose up --build`. This loads the CSVs into a SQL Server container and runs the same `sql/` scripts the DBA will run.
 
 **Tests:** `.venv/bin/python -m pytest -q`

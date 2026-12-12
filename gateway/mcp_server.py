@@ -51,6 +51,8 @@ def _who(ctx: Context | None) -> tuple[str, str]:
         headers = ctx.headers if ctx else None
         if headers:
             session = headers.get("mcp-session-id", "") or ""
+            if user == "mcp-local" and headers.get("authorization"):
+                user = "claude-connector"
     except Exception:
         pass
     return user, session

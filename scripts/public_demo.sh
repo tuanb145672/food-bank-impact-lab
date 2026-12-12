@@ -9,6 +9,9 @@ command -v cloudflared >/dev/null || { echo "Install cloudflared first: brew ins
 mkdir -p var
 export PUBLIC_DEMO=1 GATEWAY_BACKEND=sqlite
 export ADMIN_KEY="${ADMIN_KEY:-$(python3 -c 'import secrets; print(secrets.token_urlsafe(9))')}"
+export MCP_API_KEY="${MCP_API_KEY:-$(python3 -c 'import secrets; print(secrets.token_urlsafe(18))')}"
+# Everyone using the Claude connector shares one identity, so allow more calls a minute.
+export GATEWAY_RATE_LIMIT_PER_MIN="${GATEWAY_RATE_LIMIT_PER_MIN:-300}"
 rm -f var/public_url var/tunnel.log
 
 .venv/bin/python -m gateway.web & WEB=$!
@@ -25,5 +28,7 @@ echo
 echo "  Public demo:  $URL"
 echo "  Show the QR:  http://localhost:${GATEWAY_WEB_PORT:-8000}/qr   (points at the public address)"
 echo "  Admin (team only): $URL/admin?key=$ADMIN_KEY"
+echo "  Claude connector:  $URL/mcp   (API key, Authorization: Bearer $MCP_API_KEY)"
+echo "  Connector how-to (shows the key; team/projector only): $URL/connect?key=$ADMIN_KEY"
 echo "  Ctrl+C to stop."
 wait $WEB

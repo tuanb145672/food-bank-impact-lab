@@ -39,3 +39,18 @@ def test_public_demo_refuses_sqlserver(monkeypatch, tmp_path):
     with pytest.raises(SystemExit):
         load_web(monkeypatch, tmp_path, PUBLIC_DEMO="1", GATEWAY_BACKEND="sqlserver")
     os.environ.pop("GATEWAY_BACKEND", None)
+
+
+def test_mcp_endpoint_needs_api_key(monkeypatch, tmp_path):
+    web = load_web(monkeypatch, tmp_path, MCP_API_KEY="k123", ADMIN_KEY="adm")
+    with TestClient(web.app) as c:
+        init = {"jsonrpc": "2.0", "id": 1, "method": "initialize",
+                "params": {"protocolVersion": "2025-06-18", "capabilities": {},
+                           "clientInfo": {"name": "t", "version": "1"}}}
+        hdr = {"accept": "application/json, text/event-stream"}
+        assert c.post("/mcp", json=init, headers=hdr).status_code == 401
+        assert c.post("/mcp", json=init, headers={**hdr, "authorization": "Bearer wrong"}).status_code == 401
+        r = c.post("/mcp", json=init, headers={**hdr, "authorization": "Bearer k123"})
+        assert r.status_code == 200, r.text
+        assert "k123" not in c.get("/connect").text
+        assert "k123" in c.get("/connect?key=adm").text
