@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% from "_table.html" import result %}{% block body %}
+<form action="/food" class="row card"><select name="storage">{% for s in ['','Dry','Refrigerated','Frozen'] %}<option value="{{ s }}" {{ 'selected' if s==storage else '' }}>{{ s or 'All' }}</option>{% endfor %}</select><button>Show</button></form>
+<div class="card"><h2>On the portal now{% if storage %} · {{ storage }}{% endif %}</h2>{{ result(data) }}</div>
+{% endblock %}

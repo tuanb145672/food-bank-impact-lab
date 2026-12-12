@@ -1,0 +1,11 @@
+# Python 3.11+ (3.12+ recommended). Install: pip install -r requirements.txt
+mcp>=2.3,<3
+sqlglot>=30
+fastapi>=0.115
+uvicorn>=0.30
+jinja2>=3.1
+python-multipart>=0.0.9
+segno>=1.6
+anthropic>=2.20        # only for the optional "Ask Claude" box
+pytest>=8
+httpx>=0.27

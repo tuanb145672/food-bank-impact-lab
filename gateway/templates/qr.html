@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block body %}
+<div class="card" style="text-align:center"><h1>Scan to try it</h1>
+<img src="/qr.svg" alt="QR code for {{ url }}" style="width:min(80vw,420px);height:auto">
+<p class="big" style="font-size:20px">{{ url }}</p>
+<p class="muted">Phone must be on the same Wi-Fi as this computer. Invented sample data, read-only.</p></div>
+{% endblock %}

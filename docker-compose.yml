@@ -1,0 +1,60 @@
+# Dev stack on sample data: SQL Server stand-in for Primarius + the gateway.
+#   cp .env.example .env   # set SA_PASSWORD and MCP_READER_PASSWORD (strong), never commit .env
+#   docker compose up --build
+# Demo page http://localhost:8000  ·  MCP endpoint http://localhost:8001/mcp
+services:
+  sqlserver:
+    # Oldest image Microsoft still publishes for Linux; production Primarius is SQL Server 2012.
+    image: mcr.microsoft.com/mssql/server:2019-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${SA_PASSWORD:?set SA_PASSWORD in .env}
+    ports: ["127.0.0.1:1433:1433"]
+    volumes: ["mcp_audit:/var/opt/mssql/mcp_audit"]
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' || exit 1"]
+      interval: 5s
+      retries: 30
+
+  init:
+    # Loads demo_data/*.csv into dbo tables, then runs the same sql/ scripts the DBA runs on production.
+    build: .
+    depends_on: { sqlserver: { condition: service_healthy } }
+    environment:
+      SA_PASSWORD: ${SA_PASSWORD}
+      MCP_READER_PASSWORD: ${MCP_READER_PASSWORD:?set MCP_READER_PASSWORD in .env}
+    command: ["python", "scripts/load_sqlserver.py"]
+    restart: "no"
+
+  gateway:
+    build: .
+    depends_on: { init: { condition: service_completed_successfully } }
+    environment:
+      GATEWAY_BACKEND: sqlserver
+      MSSQL_SERVER: sqlserver,1433
+      MSSQL_DATABASE: PrimariusDev
+      MSSQL_USER: mcp_reader
+      MSSQL_PASSWORD: ${MCP_READER_PASSWORD}
+      MSSQL_TRUST_SERVER_CERTIFICATE: "true"   # dev container uses a self-signed certificate
+      AUDIT_DB_PATH: /app/var/gateway_audit.db
+      PUBLIC_URL: ${PUBLIC_URL:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    ports: ["8000:8000"]
+    command: ["python", "-m", "gateway.web"]
+
+  mcp:
+    build: .
+    depends_on: { init: { condition: service_completed_successfully } }
+    environment:
+      GATEWAY_BACKEND: sqlserver
+      MSSQL_SERVER: sqlserver,1433
+      MSSQL_DATABASE: PrimariusDev
+      MSSQL_USER: mcp_reader
+      MSSQL_PASSWORD: ${MCP_READER_PASSWORD}
+      MSSQL_TRUST_SERVER_CERTIFICATE: "true"
+      AUDIT_DB_PATH: /app/var/gateway_audit.db
+    ports: ["8001:8001"]
+    command: ["python", "-m", "gateway.mcp_server"]
+
+volumes:
+  mcp_audit:

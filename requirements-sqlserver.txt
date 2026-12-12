@@ -1,0 +1,3 @@
+# For GATEWAY_BACKEND=sqlserver. Also install Microsoft ODBC Driver 18 for SQL Server.
+-r requirements.txt
+pyodbc>=5.1

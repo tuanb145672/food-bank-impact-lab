@@ -1,0 +1,27 @@
+{% extends "base.html" %}{% from "_table.html" import table %}{% block body %}
+<div class="row card" style="align-items:center"><h1 style="margin:0">Gateway admin</h1>
+<form class="row" style="flex:0 0 auto">{% for k in ranges %}<button name="range" value="{{ k }}" style="{{ '' if k==range else 'background:#eef2f6;color:#1d2433' }}">{{ k }}</button>{% endfor %}</form>
+<a href="/admin/export.csv?range={{ range }}">Export CSV</a></div>
+<div class="card {{ 'alert' if s.write_attempts else 'clear' }}"><h2>Write attempts: <span class="big">{{ s.write_attempts|length }}</span></h2>
+{% if s.write_attempts %}<div class="tbl"><table><tr><th>Time</th><th>User</th><th>Channel</th><th>Tool</th><th>Statement</th><th>Why blocked</th></tr>
+{% for e in s.write_attempts %}<tr><td>{{ fmt_ts(e.ts) }}</td><td>{{ e.user }}</td><td>{{ e.channel }}</td><td>{{ e.tool }}</td><td><pre>{{ e.statement }}</pre></td><td>{{ e.reason }}</td></tr>{% endfor %}</table></div>
+{% else %}<p class="okmsg">None in this period. Primarius was only read.</p>{% endif %}
+<p class="muted">Blocked by the gateway (app layer). Database-level denials appear here once the DBA's audit session (sql/03) is on and DB_AUDIT_DIR is set.</p></div>
+<div class="stats">
+<div class="stat"><span class="muted">Sessions</span><span class="big">{{ s.totals.sessions or 0 }}</span></div>
+<div class="stat"><span class="muted">Active (15 min)</span><span class="big">{{ s.active_sessions }}</span></div>
+<div class="stat"><span class="muted">Queries</span><span class="big">{{ s.totals.queries or 0 }}</span></div>
+<div class="stat"><span class="muted">Errors</span><span class="big">{{ s.totals.errors or 0 }}</span></div>
+<div class="stat"><span class="muted">p95 latency</span><span class="big">{{ '%.0f'|format(s.p95_ms) if s.p95_ms is not none else '–' }}</span><span class="muted">ms</span></div>
+<div class="stat"><span class="muted">Data in / out</span><span class="big" style="font-size:18px">{{ (s.totals.bytes_in/1024)|round(1) }} / {{ (s.totals.bytes_out/1024)|round(1) }} KB</span></div>
+<div class="stat"><span class="muted">Auth failures</span><span class="big">{{ s.totals.auth_failures or 0 }}</span></div>
+<div class="stat"><span class="muted">Rate-limit hits</span><span class="big">{{ s.totals.rate_limited or 0 }}</span></div>
+</div><br>
+<div class="card"><h2>Health</h2><p>Database reachable <span class="pill {{ 'good' if health.reachable else 'bad' }}">{{ 'yes' if health.reachable else 'no' }}</span>
+ · last query {{ '%.1f'|format(health.last_ms) if health.last_ms is not none else '–' }} ms · waiting {{ health.queue }} (max {{ health.max_concurrent }} at once) · backend {{ backend }}</p></div>
+<div class="card"><h2>By tool</h2>{{ table(s.by_tool) }}</div>
+<div class="card"><h2>By user</h2>{{ table(s.by_user) }}</div>
+<div class="card"><h2>Other blocked queries</h2>
+{% if s.blocked %}<div class="tbl"><table><tr><th>Time</th><th>User</th><th>Statement</th><th>Why</th></tr>{% for e in s.blocked %}<tr><td>{{ fmt_ts(e.ts) }}</td><td>{{ e.user }}</td><td><pre>{{ e.statement }}</pre></td><td>{{ e.reason }}</td></tr>{% endfor %}</table></div>{% else %}<p class="muted">None.</p>{% endif %}</div>
+<p class="muted">The audit log is append-only: nothing here can edit or delete it.</p>
+{% endblock %}

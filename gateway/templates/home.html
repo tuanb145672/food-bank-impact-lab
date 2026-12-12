@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% block body %}
+<h1>Answer a partner's question in seconds</h1>
+<div class="card"><h2>Look up a partner</h2>
+<form action="/partner" class="row"><input name="id" placeholder="Partner ID, e.g. P-035" required><button>Look up</button></form>
+<p class="muted">Their orders, what changed, and the window the driver actually works to.</p></div>
+<div class="card"><h2>Look up an order</h2>
+<form action="/order" class="row"><input name="no" placeholder="Order number, e.g. SO900143" required><button>Look up</button></form></div>
+{% if ask_enabled %}<div class="card" id="ask"><h2>Ask Claude</h2>
+<form action="/ask" method="post"><input name="question" placeholder="e.g. What changed in P-035's orders this week, and when will the truck come?" required><button>Ask</button></form>
+<p class="muted">Claude uses the same read-only tools. Every lookup it makes shows up on the admin page.</p></div>{% endif %}
+<div class="card"><h2>Food list partners can order</h2>
+<form action="/food" class="row"><select name="storage"><option value="">All</option><option>Dry</option><option>Refrigerated</option><option>Frozen</option></select><button>Show</button></form></div>
+<div class="card examples"><h2>Try a question in SQL</h2>
+{% for label, q in examples %}<form action="/sql" method="post"><input type="hidden" name="sql" value="{{ q }}"><button>{{ label }}</button></form>{% endfor %}
+<p class="muted"><a href="/sql">Write your own</a>. Only one SELECT over the mcp.* views is allowed; anything else is blocked and logged.</p></div>
+{% endblock %}

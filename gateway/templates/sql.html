@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% from "_table.html" import result %}{% block body %}
+<div class="card"><h2>One SELECT over the mcp.* views</h2>
+<form action="/sql" method="post"><textarea name="sql" placeholder="SELECT TOP 20 * FROM mcp.orders">{{ sql }}</textarea><button>Run (read-only)</button></form>
+<p class="muted">Views: mcp.available_food, mcp.orders, mcp.order_lines, mcp.delivery_sheets, mcp.partners, mcp.distribution_calendar, mcp.inventory. Anything that isn't a single SELECT is blocked and shows up on the admin page.</p>
+<div class="examples">{% for label, q in examples %}<form action="/sql" method="post"><input type="hidden" name="sql" value="{{ q }}"><button>{{ label }}</button></form>{% endfor %}</div></div>
+{% if data %}<div class="card">{% if data.blocked %}<h2>🛑 Blocked</h2>{% endif %}{{ result(data) }}</div>{% endif %}
+{% endblock %}

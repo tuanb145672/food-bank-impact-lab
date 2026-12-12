@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% from "_table.html" import table, result %}{% block body %}
+<form action="/partner" class="row card"><input name="id" value="{{ pid }}" placeholder="Partner ID, e.g. P-035"><button>Look up</button></form>
+{% if pid %}
+{% set cap = data.capacity %}
+{% if cap.error %}<div class="err">{{ cap.error }}</div>{% elif not cap.rows %}<div class="err">No partner {{ pid }} found.</div>{% else %}{% set p = cap.rows[0] %}
+<div class="card"><h1>{{ p.partner_id }} · {{ p.type }}, {{ p.town }}</h1>
+<p>{{ p.gets_food_by }} · orders {{ p.usual_order_days }} · hands out food {{ p.distribution_days }} · about {{ p.families_per_week }} families a week</p>
+<p>Cooler <span class="pill {{ 'good' if p.has_cooler=='yes' else 'bad' }}">{{ p.has_cooler }}</span>
+ Freezer <span class="pill {{ 'good' if p.has_freezer=='yes' else 'bad' }}">{{ p.has_freezer }}</span>
+ <span class="muted">cold pallets {{ p.cold_storage_pallets }}, dry pallets {{ p.dry_storage_pallets }}</span></p></div>
+<div class="card"><h2>Where's my truck?</h2>
+{% if data.windows.rows %}<p class="muted">The time the partner picked at checkout vs the two-hour window the driver works to.</p>
+{{ table(data.windows.rows, ['date','order_no','time_partner_chose','window_given','pallets_dry','pallets_refrigerated','pallets_frozen','handwritten_note']) }}
+{% else %}<p class="muted">No delivery sheets for this partner in the data (it may pick up at the dock).</p>{% endif %}</div>
+<div class="card"><h2>Orders</h2>
+{% if data.orders.rows %}<div class="tbl"><table><tr><th>Order</th><th>Requested</th><th>Status</th><th>Cases</th><th>Comment (typed by partner)</th></tr>
+{% for o in data.orders.rows %}<tr><td><a href="/order?no={{ o.order_no }}">{{ o.order_no }}</a></td><td>{{ o.requested_date }} {{ o.time_partner_chose }}</td><td>{{ o.status }}</td><td>{{ o.total_cases_ordered }}</td><td>{{ o.comment_box or '' }}</td></tr>{% endfor %}
+</table></div>{% else %}<p class="muted">No orders.</p>{% endif %}</div>
+{% endif %}{% endif %}
+{% endblock %}

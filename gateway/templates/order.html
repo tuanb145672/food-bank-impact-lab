@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% from "_table.html" import table %}{% block body %}
+<form action="/order" class="row card"><input name="no" value="{{ no }}" placeholder="Order number, e.g. SO900143"><button>Look up</button></form>
+{% if data %}{% if data.error %}<div class="err">{{ data.error }}</div>{% else %}{% set o = data.order %}
+<div class="card"><h1>{{ o.order_no }} · <a href="/partner?id={{ o.partner_id }}">{{ o.partner_id }}</a></h1>
+<p>{{ o.delivery_or_pickup }} on {{ o.requested_date }} at {{ o.time_partner_chose }} · status <span class="pill">{{ o.status }}</span> · {{ o.total_cases_ordered }} cases, about {{ o.approx_lbs_ordered }} lb</p>
+{% if o.comment_box %}<p><b>Comment box</b> <span class="muted">(typed by the partner)</span>: “{{ o.comment_box }}”</p>{% endif %}</div>
+<div class="card {{ 'alert' if data.changed_lines else '' }}"><h2>What changed ({{ data.changed_lines|length }})</h2>
+{% if data.changed_lines %}{{ table(data.changed_lines, ['description','cases_ordered','cases_released','cases_picked','line_result','removal_reason']) }}
+{% else %}<p class="okmsg">Nothing was cut or added, or the order hasn't been processed yet.</p>{% endif %}</div>
+<div class="card"><h2>All lines</h2>{{ table(data.lines, ['item_code','description','storage','cases_ordered','cases_released','cases_picked','line_result']) }}</div>
+{% endif %}{% endif %}
+{% endblock %}

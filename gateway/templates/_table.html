@@ -1,0 +1,11 @@
+{% macro table(rows, cols=None, max=200) -%}
+{% if rows %}{% set cols = cols or rows[0].keys()|list %}
+<div class="tbl"><table><tr>{% for c in cols %}<th>{{ c }}</th>{% endfor %}</tr>
+{% for r in rows[:max] %}<tr>{% for c in cols %}<td>{{ '' if r[c] is none else r[c] }}</td>{% endfor %}</tr>{% endfor %}</table></div>
+{% if rows|length > max %}<p class="muted">Showing {{ max }} of {{ rows|length }} rows.</p>{% endif %}
+{% else %}<p class="muted">No rows.</p>{% endif %}
+{%- endmacro %}
+{% macro result(data) -%}
+{% if data.error %}<div class="err">{{ data.error }}</div>
+{% else %}{{ table(data.rows, data.columns) }}<p class="muted">{{ data.row_count }} row(s){% if data.truncated %}, cut at the row limit{% endif %}.</p>{% endif %}
+{%- endmacro %}

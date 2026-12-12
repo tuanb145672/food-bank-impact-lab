@@ -15,3 +15,6 @@ node_modules/
 __pycache__/
 .venv/
 dist/
+# Gateway runtime files (demo database, audit log)
+var/
+.pytest_cache/

@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block body %}
+<div class="card"><h2>Ask Claude</h2>
+<form action="/ask" method="post"><input name="question" value="{{ question }}" placeholder="e.g. Why was P-035's order short?"><button>Ask</button></form></div>
+{% if data %}<div class="card">{% if data.error %}<div class="err">{{ data.error }}</div>{% else %}<div class="answer">{{ data.answer }}</div>{% endif %}
+{% if data.tool_calls %}<h3>Lookups Claude made (all read-only)</h3><ul class="muted">{% for c in data.tool_calls %}<li><b>{{ c.tool }}</b> {{ c.input }}</li>{% endfor %}</ul>{% endif %}
+<p class="muted">Anything meant for a partner is a draft. A staff member checks it before it goes out.</p></div>{% endif %}
+{% endblock %}
