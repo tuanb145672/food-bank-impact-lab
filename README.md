@@ -28,6 +28,8 @@ An MCP server lets Claude (Claude Code or Claude Desktop) query Primarius **read
 
 Optional: `export ANTHROPIC_API_KEY=...` before step 2 turns on the **Ask Claude** box.
 
+**If phones can't reach the laptop** (guest Wi-Fi often blocks device-to-device traffic): install `cloudflared` and run `scripts/public_demo.sh`. It puts the demo on a temporary public `https://….trycloudflare.com` address, points the QR code at it, locks `/admin` behind a key it prints, and refuses to run against anything but the sample data. Press Ctrl+C after the demo to take it down.
+
 **Connect Claude to the MCP server (sample data):**
 
 ```bash

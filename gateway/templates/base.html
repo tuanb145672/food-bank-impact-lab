@@ -28,6 +28,6 @@ pre{white-space:pre-wrap;background:#f1f3f6;padding:8px;border-radius:6px;font-s
 .answer{white-space:pre-wrap}
 </style></head><body>
 <header><a href="/">Partner orders · read-only lookup</a>
-<nav><a href="/partner">Partner</a><a href="/order">Order</a><a href="/food">Food list</a>{% if ask_enabled %}<a href="/#ask">Ask Claude</a>{% endif %}<a href="/sql">SQL</a><a href="/admin">Admin</a><a href="/qr">QR</a></nav></header>
+<nav><a href="/partner">Partner</a><a href="/order">Order</a><a href="/food">Food list</a>{% if ask_enabled %}<a href="/#ask">Ask Claude</a>{% endif %}<a href="/sql">SQL</a>{% if show_admin %}<a href="/admin">Admin</a>{% endif %}<a href="/qr">QR</a></nav></header>
 <div class="banner">Demo · invented sample data ({{ backend }}) · read-only: nothing here can change an order · you are <b>{{ user }}</b></div>
 <main>{% block body %}{% endblock %}</main></body></html>

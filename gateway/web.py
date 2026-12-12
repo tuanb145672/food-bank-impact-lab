@@ -27,6 +27,15 @@ from .views import VIEWS
 
 app = FastAPI(title="Primarius read-only gateway (demo)", docs_url=None, redoc_url=None, openapi_url=None)
 templates = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
+# PUBLIC_DEMO=1 when the demo is reachable from outside the office (e.g. through a tunnel):
+# it refuses to run against anything but the sample-data database.
+PUBLIC_DEMO = os.environ.get("PUBLIC_DEMO", "").lower() in {"1", "true", "yes"}
+if PUBLIC_DEMO and settings.backend != "sqlite":
+    raise SystemExit("PUBLIC_DEMO is on: the demo may only run on the sample-data database (GATEWAY_BACKEND=sqlite).")
+# ADMIN_KEY locks /admin. Open it once with /admin?key=<ADMIN_KEY>; a cookie remembers it.
+ADMIN_KEY = os.environ.get("ADMIN_KEY", "")
+PUBLIC_URL_FILE = Path(settings.audit_db_path).parent / "public_url"
+
 gw = Gateway()
 
 MAX_BODY = 64 * 1024
@@ -47,8 +56,15 @@ EXAMPLES = [
 
 
 def lan_url() -> str:
+    """Address in the QR code: PUBLIC_URL, else var/public_url (written when a tunnel starts), else this computer's LAN address."""
     if os.environ.get("PUBLIC_URL"):
         return os.environ["PUBLIC_URL"].rstrip("/")
+    try:
+        url = PUBLIC_URL_FILE.read_text().strip()
+        if url.startswith("https://"):
+            return url.rstrip("/")
+    except OSError:
+        pass
     ip = "127.0.0.1"
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -71,15 +87,22 @@ async def identify(request: Request, call_next):
         uid = "phone-" + secrets.token_hex(3)
     request.state.user = uid
     response = await call_next(request)
-    if new:
+    if new and request.url.path not in ("/health", "/qr.svg", "/favicon.ico"):
         response.set_cookie("demo_user", uid, max_age=86400, httponly=True, samesite="lax")
         gw.audit.log(user=uid, kind="session_start", channel="web", session=uid)
     return response
 
 
+def is_admin(request: Request) -> bool:
+    if not ADMIN_KEY:
+        return True
+    given = request.query_params.get("key") or request.cookies.get("admin_key") or ""
+    return secrets.compare_digest(given.encode(), ADMIN_KEY.encode())
+
+
 def ctx(request: Request, **kw) -> dict:
     return {"request": request, "user": request.state.user, "ask_enabled": ask_mod.enabled(),
-            "backend": gw.backend.name, **kw}
+            "backend": gw.backend.name, "show_admin": is_admin(request), **kw}
 
 
 def call(request: Request, name: str, *args, **kwargs) -> dict:
@@ -154,18 +177,25 @@ def ask(request: Request, question: str = Form("")):
 
 @app.get("/admin", response_class=HTMLResponse)
 def admin(request: Request, range: str = "24h"):
+    if not is_admin(request):
+        return PlainTextResponse("Admin page is locked. Ask the team for the link.", status_code=403)
     secs = RANGES.get(range, 86400)
     s = gw.audit.summary(secs)
     db_events = read_db_audit(settings.db_audit_dir, secs)
     s["write_attempts"] = sorted(s["write_attempts"] + db_events, key=lambda e: e["ts"], reverse=True)
     health = {"reachable": gw.backend.ping(), "last_ms": gw.backend.last_latency_ms,
               "queue": gw.backend.queue_depth, "max_concurrent": settings.max_concurrent}
-    return templates.TemplateResponse(request, "admin.html", ctx(request, s=s, range=range, ranges=RANGES,
+    resp = templates.TemplateResponse(request, "admin.html", ctx(request, s=s, range=range, ranges=RANGES,
                                                                  health=health, fmt_ts=fmt_ts))
+    if ADMIN_KEY and request.query_params.get("key"):
+        resp.set_cookie("admin_key", ADMIN_KEY, max_age=86400, httponly=True, samesite="lax")
+    return resp
 
 
 @app.get("/admin/export.csv")
-def admin_export(range: str = "30d"):
+def admin_export(request: Request, range: str = "30d"):
+    if not is_admin(request):
+        return PlainTextResponse("Admin page is locked.", status_code=403)
     body = gw.audit.export_csv(RANGES.get(range, 30 * 86400))
     return Response(body, media_type="text/csv",
                     headers={"Content-Disposition": f'attachment; filename="gateway-audit-{range}.csv"'})

@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Put the phone demo on a public https address so anyone can scan the QR code, on any network.
+# Sample data only: PUBLIC_DEMO=1 refuses to start against a real database. No sign-in, so stop
+# it (Ctrl+C) when the demo is over. Needs: brew install cloudflared
+set -euo pipefail
+cd "$(dirname "$0")/.."
+command -v cloudflared >/dev/null || { echo "Install cloudflared first: brew install cloudflared"; exit 1; }
+mkdir -p var
+export PUBLIC_DEMO=1 GATEWAY_BACKEND=sqlite
+export ADMIN_KEY="${ADMIN_KEY:-$(python3 -c 'import secrets; print(secrets.token_urlsafe(9))')}"
+rm -f var/public_url var/tunnel.log
+
+.venv/bin/python -m gateway.web & WEB=$!
+cloudflared tunnel --no-autoupdate --url "http://localhost:${GATEWAY_WEB_PORT:-8000}" > var/tunnel.log 2>&1 & TUN=$!
+trap 'kill $WEB $TUN 2>/dev/null; rm -f var/public_url; echo "Stopped. The public address is gone."' EXIT INT TERM
+
+for _ in $(seq 1 30); do
+  URL=$(grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' var/tunnel.log | head -1 || true)
+  [ -n "$URL" ] && break; sleep 1
+done
+[ -n "${URL:-}" ] || { echo "Tunnel didn't start; see var/tunnel.log"; exit 1; }
+echo "$URL" > var/public_url
+echo
+echo "  Public demo:  $URL"
+echo "  Show the QR:  http://localhost:${GATEWAY_WEB_PORT:-8000}/qr   (points at the public address)"
+echo "  Admin (team only): $URL/admin?key=$ADMIN_KEY"
+echo "  Ctrl+C to stop."
+wait $WEB
