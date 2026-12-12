@@ -10,6 +10,7 @@
   <div class="card" style="margin:0"><h2>{{ icon('lock',18) }}API key</h2>
     {% if not needs_key %}<p class="muted" style="margin:0">None needed. Choose <b>No sign-in</b>.</p>
     {% elif mcp_key %}<div class="mono" style="background:var(--sunk);padding:12px;border-radius:12px;word-break:break-all;font-size:15px">{{ mcp_key }}</div><p class="muted small" style="margin:8px 0 0">Sign-in method: <b>API key</b>, sent as <b>Authorization: Bearer</b>.</p>
+    {% elif login_mode %}<p class="muted" style="margin:0">Use <b>your own</b> connector key. Your admin gives it to you when they create your account (<span class="mono">python -m gateway.users add</span>).</p><p class="muted small" style="margin:8px 0 0">Sign-in method: <b>API key</b>, sent as <b>Authorization: Bearer</b>.</p>
     {% else %}<p class="muted" style="margin:0">Ask the Partner Desk team for the key.</p>{% endif %}</div>
 </div>
 <h3>Steps</h3>

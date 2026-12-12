@@ -9,6 +9,7 @@ Demo mode has no sign-in. Microsoft 365 / Entra ID sign-in is the next phase (se
 from __future__ import annotations
 
 import sys
+from contextvars import ContextVar
 from functools import partial
 
 import anyio
@@ -27,6 +28,9 @@ INSTRUCTIONS = (
 )
 RO = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
 
+# Set by the web app for each /mcp request: the signed-in person the connector key belongs to.
+current_user: ContextVar[str | None] = ContextVar("current_user", default=None)
+
 mcp = MCPServer(name="primarius-readonly", instructions=INSTRUCTIONS)
 _gw: Gateway | None = None
 
@@ -39,7 +43,7 @@ def gw() -> Gateway:
 
 
 def _who(ctx: Context | None) -> tuple[str, str]:
-    user, session = "mcp-local", ""
+    user, session = (current_user.get() or "mcp-local"), ""
     try:
         from mcp.server.auth.middleware.auth_context import get_access_token
         tok = get_access_token()
@@ -132,6 +136,10 @@ async def query_views(sql: str, ctx: Context = None) -> dict:
 
 
 def main() -> None:
+    if settings.backend == "sqlserver" and "--stdio" not in sys.argv:
+        sys.exit("This standalone MCP server has no sign-in. Against a real database, run\n"
+                 "  python -m gateway.web\n"
+                 "instead: it serves the same tools at /mcp and requires each person's own key.")
     if "--stdio" in sys.argv:
         mcp.run("stdio")
     else:
