@@ -1,20 +1,48 @@
-{% extends "base.html" %}{% from "_table.html" import table, result %}{% block body %}
-<form action="/partner" class="row card"><input name="id" value="{{ pid }}" placeholder="Partner ID, e.g. P-035"><button>Look up</button></form>
-{% if pid %}
+{% extends "base.html" %}{% from "_icons.html" import icon %}{% from "_bits.html" import status_pill, yesno %}{% block body %}
+<form action="/partner" class="search" style="margin-bottom:18px">{{ icon('search',20) }}<input name="id" value="{{ pid }}" placeholder="Partner ID, e.g. P-035" autocapitalize="characters"><button class="btn">Look up</button></form>
+{% if not pid %}
+<div class="card"><h2>{{ icon('building',18) }}Look up a partner</h2><p class="muted" style="margin:0 0 12px">Type a partner ID, or try one of these:</p>
+<div class="chips">{% for p in ['P-035','P-055','P-041','P-012'] %}<a class="chip light" href="/partner?id={{ p }}">{{ p }}</a>{% endfor %}</div></div>
+{% else %}
 {% set cap = data.capacity %}
-{% if cap.error %}<div class="err">{{ cap.error }}</div>{% elif not cap.rows %}<div class="err">No partner {{ pid }} found.</div>{% else %}{% set p = cap.rows[0] %}
-<div class="card"><h1>{{ p.partner_id }} · {{ p.type }}, {{ p.town }}</h1>
-<p>{{ p.gets_food_by }} · orders {{ p.usual_order_days }} · hands out food {{ p.distribution_days }} · about {{ p.families_per_week }} families a week</p>
-<p>Cooler <span class="pill {{ 'good' if p.has_cooler=='yes' else 'bad' }}">{{ p.has_cooler }}</span>
- Freezer <span class="pill {{ 'good' if p.has_freezer=='yes' else 'bad' }}">{{ p.has_freezer }}</span>
- <span class="muted">cold pallets {{ p.cold_storage_pallets }}, dry pallets {{ p.dry_storage_pallets }}</span></p></div>
-<div class="card"><h2>Where's my truck?</h2>
-{% if data.windows.rows %}<p class="muted">The time the partner picked at checkout vs the two-hour window the driver works to.</p>
-{{ table(data.windows.rows, ['date','order_no','time_partner_chose','window_given','pallets_dry','pallets_refrigerated','pallets_frozen','handwritten_note']) }}
-{% else %}<p class="muted">No delivery sheets for this partner in the data (it may pick up at the dock).</p>{% endif %}</div>
-<div class="card"><h2>Orders</h2>
-{% if data.orders.rows %}<div class="tbl"><table><tr><th>Order</th><th>Requested</th><th>Status</th><th>Cases</th><th>Comment (typed by partner)</th></tr>
-{% for o in data.orders.rows %}<tr><td><a href="/order?no={{ o.order_no }}">{{ o.order_no }}</a></td><td>{{ o.requested_date }} {{ o.time_partner_chose }}</td><td>{{ o.status }}</td><td>{{ o.total_cases_ordered }}</td><td>{{ o.comment_box or '' }}</td></tr>{% endfor %}
-</table></div>{% else %}<p class="muted">No orders.</p>{% endif %}</div>
+{% if cap.error %}<div class="err">{{ icon('alert') }}<div>{{ cap.error }}</div></div>
+{% elif not cap.rows %}<div class="err">{{ icon('help') }}<div>No partner <b>{{ pid }}</b> in the data. IDs look like P-001 to P-095.</div></div>
+{% else %}{% set p = cap.rows[0] %}
+<div class="card">
+  <div class="row" style="align-items:flex-start;gap:14px">
+    <span class="tile-ic t-green" style="width:54px;height:54px;border-radius:16px">{{ icon('building',26) }}</span>
+    <div style="flex:1;min-width:0"><h1 style="margin:0">{{ p.partner_id }}</h1><div class="muted">{{ p.type }} · {{ p.town }}</div></div>
+  </div>
+  <div class="chips" style="margin-top:14px">{{ yesno('Cooler', p.has_cooler) }} {{ yesno('Freezer', p.has_freezer) }}
+    <span class="pill">{{ icon('truck') }}{{ p.gets_food_by }}</span></div>
+  <div class="facts">
+    <div class="fact"><small>{{ icon('users',13) }}Families / week</small><b>{{ p.families_per_week }}</b></div>
+    <div class="fact"><small>{{ icon('calendar',13) }}Orders on</small><b>{{ p.usual_order_days }}</b></div>
+    <div class="fact"><small>{{ icon('calendar',13) }}Hands out food</small><b>{{ p.distribution_days }}</b></div>
+    <div class="fact"><small>{{ icon('box',13) }}Storage pallets</small><b>{{ p.cold_storage_pallets|int }} cold · {{ p.dry_storage_pallets|int }} dry</b></div>
+  </div>
+</div>
+
+<h3>{{ icon('truck',14) }} Where's my truck?</h3>
+{% if data.windows.rows %}
+<div class="list">{% for w in data.windows.rows %}{% set win = (w.window_given or '-').split('-') %}{% set t = w.time_partner_chose or '' %}{% set inside = win|length == 2 and win[0] <= t <= win[1] %}
+<div class="item"><div class="item-main">
+  <div class="item-title">{{ icon('calendar',16) }}{{ w.date }} <span class="muted" style="font-weight:500">· {{ w.order_no }}</span>
+    {% if inside %}<span class="pill good">{{ icon('check') }}Within window</span>{% else %}<span class="pill warn">{{ icon('clock') }}Not the time they picked</span>{% endif %}
+    {% if w.handwritten_note and 'came back' in w.handwritten_note %}<span class="pill crit">{{ icon('alert') }}Truck came back</span>{% endif %}</div>
+  <div class="when"><div class="box"><small>Partner picked</small><b>{{ t or '—' }}</b></div>{{ icon('arrow',18) }}<div class="box driver"><small>Driver's window</small><b>{{ w.window_given or '—' }}</b></div></div>
+  <div class="pallets">{% if w.pallets_dry %}<span class="pill">{{ icon('sun') }}{{ w.pallets_dry }} dry</span>{% endif %}{% if w.pallets_refrigerated %}<span class="pill">{{ icon('fridge') }}{{ w.pallets_refrigerated }} cold</span>{% endif %}{% if w.pallets_frozen %}<span class="pill">{{ icon('snow') }}{{ w.pallets_frozen }} frozen</span>{% endif %}<span class="muted small" style="align-self:center">{{ w.driver }}</span></div>
+  {% if w.handwritten_note %}<div class="quote">{{ icon('quote',16) }}<div>Driver's note: “{{ w.handwritten_note }}”</div></div>{% endif %}
+</div></div>{% endfor %}</div>
+{% else %}<div class="card"><p class="muted" style="margin:0">{{ icon('help',16) }} No delivery sheets for this partner this week. {% if p.gets_food_by == 'Pickup' %}They pick up at the dock.{% endif %}</p></div>{% endif %}
+
+<h3>{{ icon('box',14) }} Orders</h3>
+{% if data.orders.rows %}<div class="list">{% for o in data.orders.rows %}
+<a class="item" href="/order?no={{ o.order_no }}"><span class="item-ic t-blue">{{ icon('box',18) }}</span><div class="item-main">
+  <div class="item-title">{{ o.order_no }} {{ status_pill(o.status) }}</div>
+  <div class="item-sub">{{ o.delivery_or_pickup }} · {{ o.requested_date }} at {{ o.time_partner_chose }} · {{ o.total_cases_ordered }} cases</div>
+  {% if o.comment_box %}<div class="quote">{{ icon('quote',16) }}<div>“{{ o.comment_box }}”</div></div>{% endif %}
+</div>{{ icon('arrow',18) }}</a>{% endfor %}</div>
+{% else %}<div class="card"><p class="muted" style="margin:0">No orders.</p></div>{% endif %}
 {% endif %}{% endif %}
 {% endblock %}

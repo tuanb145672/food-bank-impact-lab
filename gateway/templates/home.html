@@ -1,16 +1,33 @@
-{% extends "base.html" %}{% block body %}
-<h1>Answer a partner's question in seconds</h1>
-<div class="card"><h2>Look up a partner</h2>
-<form action="/partner" class="row"><input name="id" placeholder="Partner ID, e.g. P-035" required><button>Look up</button></form>
-<p class="muted">Their orders, what changed, and the window the driver actually works to.</p></div>
-<div class="card"><h2>Look up an order</h2>
-<form action="/order" class="row"><input name="no" placeholder="Order number, e.g. SO900143" required><button>Look up</button></form></div>
-{% if ask_enabled %}<div class="card" id="ask"><h2>Ask Claude</h2>
-<form action="/ask" method="post"><input name="question" placeholder="e.g. What changed in P-035's orders this week, and when will the truck come?" required><button>Ask</button></form>
-<p class="muted">Claude uses the same read-only tools. Every lookup it makes shows up on the admin page.</p></div>{% endif %}
-<div class="card"><h2>Food list partners can order</h2>
-<form action="/food" class="row"><select name="storage"><option value="">All</option><option>Dry</option><option>Refrigerated</option><option>Frozen</option></select><button>Show</button></form></div>
-<div class="card examples"><h2>Try a question in SQL</h2>
-{% for label, q in examples %}<form action="/sql" method="post"><input type="hidden" name="sql" value="{{ q }}"><button>{{ label }}</button></form>{% endfor %}
-<p class="muted"><a href="/sql">Write your own</a>. Only one SELECT over the mcp.* views is allowed; anything else is blocked and logged.</p></div>
+{% extends "base.html" %}{% from "_icons.html" import icon %}{% block body %}
+<section class="hero">
+  <div class="eyebrow">{{ icon('truck',14) }}Partner ordering · read-only</div>
+  <h1>Answer a partner's call in seconds</h1>
+  <p>"Where's my truck?" "Why is my order short?" Look up any partner or order, straight from Primarius, without changing a thing.</p>
+  <form action="/go" class="search">{{ icon('search',20) }}<input name="q" placeholder="P-035 or SO900236" autocomplete="off" autocapitalize="characters" required><button class="btn accent">Look up</button></form>
+  <div class="chips"><span class="small" style="opacity:.75;align-self:center">Try:</span>
+    <a class="chip" href="/partner?id=P-035">{{ icon('building',14) }}P-035</a>
+    <a class="chip" href="/order?no=SO900236">{{ icon('box',14) }}SO900236</a>
+    <a class="chip" href="/partner?id=P-055">{{ icon('truck',14) }}P-055</a>
+  </div>
+</section>
+
+{% if ask_enabled %}
+<div class="card" id="ask"><h2><span class="tile-ic t-amber" style="width:34px;height:34px;border-radius:10px">{{ icon('spark',18) }}</span>Ask Claude</h2>
+<form action="/ask" method="post" class="row stack"><input name="question" placeholder="What changed in P-035's orders, and when does the truck come?" required><button class="btn">{{ icon('spark',16) }}Ask</button></form>
+<p class="muted small" style="margin:10px 0 0">Claude uses the same read-only lookups. Anything for a partner is a draft for staff to check.</p></div>
+{% endif %}
+
+<div class="grid g2x">
+  <a class="tile" href="/partner?id=P-035"><span class="tile-ic t-green">{{ icon('truck',22) }}</span><div><b>Where's my truck?</b><span>The time a partner picked vs the two-hour window the driver actually works to.</span></div></a>
+  <a class="tile" href="/order?no=SO900236"><span class="tile-ic t-rose">{{ icon('alert',22) }}</span><div><b>What changed in my order?</b><span>Every line that was removed, reduced, short at pick or added, and why.</span></div></a>
+  <a class="tile" href="/food"><span class="tile-ic t-amber">{{ icon('apple',22) }}</span><div><b>What can we order?</b><span>Today's food list, by dry, refrigerated and frozen.</span></div></a>
+  <a class="tile" href="/sql"><span class="tile-ic t-blue">{{ icon('code',22) }}</span><div><b>Ask anything in SQL</b><span>One SELECT over safe views. Try to delete something and watch it get blocked.</span></div></a>
+</div>
+
+<h3>How it stays read-only</h3>
+<div class="grid g3">
+  <div class="card" style="margin:0"><h2>{{ icon('lock',18) }}Database</h2><p class="muted small" style="margin:0">A login that can only read curated views. Every write is denied by SQL Server itself.</p></div>
+  <div class="card" style="margin:0"><h2>{{ icon('clock',18) }}Connection</h2><p class="muted small" style="margin:0">Every query is rolled back, never saved, with timeouts so Primarius never slows down.</p></div>
+  <div class="card" style="margin:0"><h2>{{ icon('shield',18) }}Gateway</h2><p class="muted small" style="margin:0">Only a single SELECT gets through. Anything else is blocked and logged for staff to see.</p></div>
+</div>
 {% endblock %}

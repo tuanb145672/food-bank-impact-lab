@@ -1,4 +1,12 @@
-{% extends "base.html" %}{% from "_table.html" import result %}{% block body %}
-<form action="/food" class="row card"><select name="storage">{% for s in ['','Dry','Refrigerated','Frozen'] %}<option value="{{ s }}" {{ 'selected' if s==storage else '' }}>{{ s or 'All' }}</option>{% endfor %}</select><button>Show</button></form>
-<div class="card"><h2>On the portal now{% if storage %} · {{ storage }}{% endif %}</h2>{{ result(data) }}</div>
+{% extends "base.html" %}{% from "_icons.html" import icon, storage_icon %}{% block body %}
+<div class="row" style="flex-wrap:wrap;margin-bottom:14px"><div style="flex:1;min-width:220px"><h1>Food list</h1><div class="muted">What partners can order on the portal right now</div></div>
+<div class="seg">{% for s in ['','Dry','Refrigerated','Frozen'] %}<a href="/food{{ '?storage=' ~ s if s }}" class="{{ 'on' if s==storage }}">{{ s or 'All' }}</a>{% endfor %}</div></div>
+{% if data.error %}<div class="err">{{ icon('alert') }}<div>{{ data.error }}</div></div>
+{% else %}<div class="grid g3">{% for f in data.rows %}
+<div class="food"><div class="food-top"><div class="food-name">{{ f.description|title }}</div><span class="st st-{{ f.storage }}" title="{{ f.storage }}">{{ storage_icon(f.storage,16) }}</span></div>
+<div class="food-meta">{{ f.category }} · {{ f.storage }} · {{ f.packing }}{% if f.weight_per_case_lb %} · {{ f.weight_per_case_lb|int }} lb/case{% endif %}</div>
+<div class="food-num"><b>{{ '{:,}'.format(f.cases_available) }}</b><span class="muted small">cases</span>{% if f.limit_per_agency_cases %}<span class="pill warn" style="margin-left:auto">{{ icon('alert') }}Max {{ f.limit_per_agency_cases|int }}</span>{% endif %}</div>
+<div class="muted small mono">{{ f.item_code }}</div></div>
+{% endfor %}</div>
+<p class="muted small" style="margin-top:12px">{{ data.row_count }} items · no photos in the portal today, so names are shown as typed in Primarius</p>{% endif %}
 {% endblock %}

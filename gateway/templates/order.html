@@ -1,12 +1,40 @@
-{% extends "base.html" %}{% from "_table.html" import table %}{% block body %}
-<form action="/order" class="row card"><input name="no" value="{{ no }}" placeholder="Order number, e.g. SO900143"><button>Look up</button></form>
-{% if data %}{% if data.error %}<div class="err">{{ data.error }}</div>{% else %}{% set o = data.order %}
-<div class="card"><h1>{{ o.order_no }} · <a href="/partner?id={{ o.partner_id }}">{{ o.partner_id }}</a></h1>
-<p>{{ o.delivery_or_pickup }} on {{ o.requested_date }} at {{ o.time_partner_chose }} · status <span class="pill">{{ o.status }}</span> · {{ o.total_cases_ordered }} cases, about {{ o.approx_lbs_ordered }} lb</p>
-{% if o.comment_box %}<p><b>Comment box</b> <span class="muted">(typed by the partner)</span>: “{{ o.comment_box }}”</p>{% endif %}</div>
-<div class="card {{ 'alert' if data.changed_lines else '' }}"><h2>What changed ({{ data.changed_lines|length }})</h2>
-{% if data.changed_lines %}{{ table(data.changed_lines, ['description','cases_ordered','cases_released','cases_picked','line_result','removal_reason']) }}
-{% else %}<p class="okmsg">Nothing was cut or added, or the order hasn't been processed yet.</p>{% endif %}</div>
-<div class="card"><h2>All lines</h2>{{ table(data.lines, ['item_code','description','storage','cases_ordered','cases_released','cases_picked','line_result']) }}</div>
-{% endif %}{% endif %}
+{% extends "base.html" %}{% from "_icons.html" import icon, storage_icon %}{% from "_bits.html" import result_pill, result_tone, result_icon, status_pill %}{% block body %}
+<form action="/order" class="search" style="margin-bottom:18px">{{ icon('search',20) }}<input name="no" value="{{ no }}" placeholder="Order number, e.g. SO900143" autocapitalize="characters"><button class="btn">Look up</button></form>
+{% if not data %}
+<div class="card"><h2>{{ icon('box',18) }}Look up an order</h2><p class="muted" style="margin:0 0 12px">Type an order number, or try one of these:</p>
+<div class="chips">{% for o in ['SO900236','SO900275','SO900143'] %}<a class="chip light" href="/order?no={{ o }}">{{ o }}</a>{% endfor %}</div></div>
+{% elif data.error %}<div class="err">{{ icon('help') }}<div>{{ data.error }}</div></div>
+{% else %}{% set o = data.order %}
+<div class="card">
+  <div class="row" style="align-items:flex-start;gap:14px">
+    <span class="tile-ic t-blue" style="width:54px;height:54px;border-radius:16px">{{ icon('box',26) }}</span>
+    <div style="flex:1;min-width:0"><h1 style="margin:0">{{ o.order_no }}</h1><div class="muted">for <a href="/partner?id={{ o.partner_id }}"><b>{{ o.partner_id }}</b></a></div></div>
+    {{ status_pill(o.status) }}
+  </div>
+  <div class="facts">
+    <div class="fact"><small>{{ icon('truck',13) }}{{ o.delivery_or_pickup }}</small><b>{{ o.requested_date }}</b></div>
+    <div class="fact"><small>{{ icon('clock',13) }}Time picked</small><b>{{ o.time_partner_chose }}</b></div>
+    <div class="fact"><small>{{ icon('box',13) }}Cases</small><b>{{ o.total_cases_ordered }}</b></div>
+    <div class="fact"><small>{{ icon('chart',13) }}About</small><b>{{ '{:,}'.format(o.approx_lbs_ordered) }} lb</b></div>
+  </div>
+  {% if o.comment_box %}<div class="quote">{{ icon('quote',16) }}<div><b>Comment box</b> (typed by the partner): “{{ o.comment_box }}”</div></div>{% endif %}
+</div>
+
+<h3>What changed · {{ data.changed_lines|length }} line{{ '' if data.changed_lines|length == 1 else 's' }}</h3>
+{% if data.changed_lines %}<div class="list">{% for l in data.changed_lines %}
+<div class="item"><span class="item-ic {{ result_tone(l.line_result) }}">{{ result_icon(l.line_result) }}</span><div class="item-main">
+  <div class="item-title">{{ l.description }} {{ result_pill(l.line_result) }}</div>
+  <div class="flow">{{ storage_icon(l.storage,14) }}<span>{{ l.storage }}</span><span>·</span>
+    <span>ordered <span class="n">{{ l.cases_ordered if l.cases_ordered is not none else '—' }}</span></span>{{ icon('arrow') }}
+    <span>kept <span class="n">{{ l.cases_released if l.cases_released is not none else '—' }}</span></span>{{ icon('arrow') }}
+    <span>picked <span class="n">{{ l.cases_picked if l.cases_picked is not none else '—' }}</span></span></div>
+  {% if l.removal_reason %}<div class="item-sub" style="margin-top:6px">Why: {{ l.removal_reason }}</div>{% endif %}
+</div></div>{% endfor %}</div>
+{% else %}<div class="ok">{{ icon('check') }}Nothing was cut or added, or the warehouse hasn't processed it yet.</div>{% endif %}
+
+<h3>All {{ data.lines|length }} lines</h3>
+<div class="list lines">{% for l in data.lines %}
+<div class="item"><div class="item-main"><div class="item-title"><b>{{ l.description }}</b>{{ result_pill(l.line_result) }}</div>
+<div class="flow" style="margin-top:4px">{{ storage_icon(l.storage,14) }}<span class="mono">{{ l.item_code }}</span><span>·</span><span><span class="n">{{ l.cases_ordered if l.cases_ordered is not none else '—' }}</span> ordered</span>{{ icon('arrow') }}<span><span class="n">{{ l.cases_released if l.cases_released is not none else '—' }}</span> kept</span>{{ icon('arrow') }}<span><span class="n">{{ l.cases_picked if l.cases_picked is not none else '—' }}</span> picked</span></div></div></div>{% endfor %}</div>
+{% endif %}
 {% endblock %}

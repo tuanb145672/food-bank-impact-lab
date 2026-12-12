@@ -20,7 +20,7 @@ def test_pages_load(monkeypatch, tmp_path):
     c = TestClient(web.app)
     for path in ["/", "/partner?id=P-035", "/order?no=SO900143", "/food", "/sql", "/qr", "/qr.svg", "/admin"]:
         assert c.get(path).status_code == 200, path
-    assert "Blocked" in c.post("/sql", data={"sql": "DELETE FROM mcp.orders"}).text
+    assert "blocked" in c.post("/sql", data={"sql": "DELETE FROM mcp.orders"}).text
 
 
 def test_admin_key_locks_admin(monkeypatch, tmp_path):

@@ -1,27 +1,43 @@
-{% extends "base.html" %}{% from "_table.html" import table %}{% block body %}
-<div class="row card" style="align-items:center"><h1 style="margin:0">Gateway admin</h1>
-<form class="row" style="flex:0 0 auto">{% for k in ranges %}<button name="range" value="{{ k }}" style="{{ '' if k==range else 'background:#eef2f6;color:#1d2433' }}">{{ k }}</button>{% endfor %}</form>
-<a href="/admin/export.csv?range={{ range }}">Export CSV</a></div>
-<div class="card {{ 'alert' if s.write_attempts else 'clear' }}"><h2>Write attempts: <span class="big">{{ s.write_attempts|length }}</span></h2>
-{% if s.write_attempts %}<div class="tbl"><table><tr><th>Time</th><th>User</th><th>Channel</th><th>Tool</th><th>Statement</th><th>Why blocked</th></tr>
-{% for e in s.write_attempts %}<tr><td>{{ fmt_ts(e.ts) }}</td><td>{{ e.user }}</td><td>{{ e.channel }}</td><td>{{ e.tool }}</td><td><pre>{{ e.statement }}</pre></td><td>{{ e.reason }}</td></tr>{% endfor %}</table></div>
-{% else %}<p class="okmsg">None in this period. Primarius was only read.</p>{% endif %}
-<p class="muted">Blocked by the gateway (app layer). Database-level denials appear here once the DBA's audit session (sql/03) is on and DB_AUDIT_DIR is set.</p></div>
-<div class="stats">
-<div class="stat"><span class="muted">Sessions</span><span class="big">{{ s.totals.sessions or 0 }}</span></div>
-<div class="stat"><span class="muted">Active (15 min)</span><span class="big">{{ s.active_sessions }}</span></div>
-<div class="stat"><span class="muted">Queries</span><span class="big">{{ s.totals.queries or 0 }}</span></div>
-<div class="stat"><span class="muted">Errors</span><span class="big">{{ s.totals.errors or 0 }}</span></div>
-<div class="stat"><span class="muted">p95 latency</span><span class="big">{{ '%.0f'|format(s.p95_ms) if s.p95_ms is not none else '–' }}</span><span class="muted">ms</span></div>
-<div class="stat"><span class="muted">Data in / out</span><span class="big" style="font-size:18px">{{ (s.totals.bytes_in/1024)|round(1) }} / {{ (s.totals.bytes_out/1024)|round(1) }} KB</span></div>
-<div class="stat"><span class="muted">Auth failures</span><span class="big">{{ s.totals.auth_failures or 0 }}</span></div>
-<div class="stat"><span class="muted">Rate-limit hits</span><span class="big">{{ s.totals.rate_limited or 0 }}</span></div>
-</div><br>
-<div class="card"><h2>Health</h2><p>Database reachable <span class="pill {{ 'good' if health.reachable else 'bad' }}">{{ 'yes' if health.reachable else 'no' }}</span>
- · last query {{ '%.1f'|format(health.last_ms) if health.last_ms is not none else '–' }} ms · waiting {{ health.queue }} (max {{ health.max_concurrent }} at once) · backend {{ backend }}</p></div>
-<div class="card"><h2>By tool</h2>{{ table(s.by_tool) }}</div>
-<div class="card"><h2>By user</h2>{{ table(s.by_user) }}</div>
-<div class="card"><h2>Other blocked queries</h2>
-{% if s.blocked %}<div class="tbl"><table><tr><th>Time</th><th>User</th><th>Statement</th><th>Why</th></tr>{% for e in s.blocked %}<tr><td>{{ fmt_ts(e.ts) }}</td><td>{{ e.user }}</td><td><pre>{{ e.statement }}</pre></td><td>{{ e.reason }}</td></tr>{% endfor %}</table></div>{% else %}<p class="muted">None.</p>{% endif %}</div>
-<p class="muted">The audit log is append-only: nothing here can edit or delete it.</p>
+{% extends "base.html" %}{% from "_icons.html" import icon %}{% from "_table.html" import table %}{% block body %}
+<div class="row" style="flex-wrap:wrap;margin-bottom:16px"><div style="flex:1;min-width:200px"><h1>Gateway admin</h1><div class="muted">Who used it, what they ran, and anything that tried to write</div></div>
+<div class="seg">{% for k in ranges %}<a href="/admin?range={{ k }}" class="{{ 'on' if k==range }}">{{ k }}</a>{% endfor %}</div>
+<a class="btn ghost" href="/admin/export.csv?range={{ range }}">{{ icon('down',16) }}Export CSV</a></div>
+
+{% set wa = s.write_attempts %}
+<div class="hero-alert {{ 'bad' if wa else 'good' }}">
+  <span class="badge">{{ icon('alert' if wa else 'shield', 28) }}</span>
+  <div style="flex:1"><div class="num">{{ wa|length }}</div><b>Write attempt{{ '' if wa|length == 1 else 's' }} in the last {{ range }}</b>
+  <div class="small" style="opacity:.85">{{ 'All were blocked. Nothing in Primarius changed. Review them below.' if wa else 'None. Primarius was only read.' }}</div></div>
+</div>
+{% if wa %}<div class="list" style="margin-bottom:18px">{% for e in wa %}
+<div class="item"><span class="item-ic t-rose">{{ icon('shield',18) }}</span><div class="item-main">
+  <div class="item-title">{{ e.user }} <span class="pill">{{ e.channel or 'web' }}</span>{% if e.tool %}<span class="pill">{{ e.tool }}</span>{% endif %}<span class="muted small" style="font-weight:500;margin-left:auto">{{ fmt_ts(e.ts) }}</span></div>
+  <div class="mono" style="margin-top:6px;background:var(--sunk);padding:8px 10px;border-radius:10px;word-break:break-word">{{ e.statement }}</div>
+  <div class="item-sub" style="margin-top:6px">{{ e.reason }}</div></div></div>{% endfor %}</div>{% endif %}
+
+<div class="grid g4" style="margin-bottom:16px">
+  <div class="stat"><small>{{ icon('users',14) }}Sessions</small><b>{{ s.totals.sessions or 0 }}</b></div>
+  <div class="stat"><small>{{ icon('clock',14) }}Active now</small><b>{{ s.active_sessions }}</b><em>last 15 min</em></div>
+  <div class="stat"><small>{{ icon('search',14) }}Queries</small><b>{{ '{:,}'.format(s.totals.queries or 0) }}</b></div>
+  <div class="stat"><small>{{ icon('alert',14) }}Errors</small><b>{{ s.totals.errors or 0 }}</b></div>
+  <div class="stat"><small>{{ icon('chart',14) }}p95 latency</small><b>{{ '%.0f'|format(s.p95_ms) if s.p95_ms is not none else '–' }}<em> ms</em></b></div>
+  <div class="stat"><small>{{ icon('down',14) }}Data sent</small><b>{{ '%.1f'|format(s.totals.bytes_out/1048576) if s.totals.bytes_out >= 1048576 else '%.0f'|format(s.totals.bytes_out/1024) }}<em> {{ 'MB' if s.totals.bytes_out >= 1048576 else 'KB' }}</em></b></div>
+  <div class="stat"><small>{{ icon('lock',14) }}Auth failures</small><b>{{ s.totals.auth_failures or 0 }}</b></div>
+  <div class="stat"><small>{{ icon('clock',14) }}Rate-limited</small><b>{{ s.totals.rate_limited or 0 }}</b></div>
+</div>
+
+<div class="card"><h2>{{ icon('shield',18) }}Health</h2><div class="chips">
+  {% if health.reachable %}<span class="pill good">{{ icon('check') }}Database reachable</span>{% else %}<span class="pill crit">{{ icon('x') }}Database not reachable</span>{% endif %}
+  <span class="pill">{{ icon('clock') }}Last query {{ '%.1f'|format(health.last_ms) if health.last_ms is not none else '–' }} ms</span>
+  <span class="pill">{{ icon('users') }}{{ health.queue }} waiting · max {{ health.max_concurrent }} at once</span>
+  <span class="pill">{{ icon('box') }}{{ backend }}</span></div></div>
+
+<div class="grid g2">
+<div class="card"><h2>{{ icon('chart',18) }}By tool</h2>{{ table(s.by_tool) }}</div>
+<div class="card"><h2>{{ icon('users',18) }}By user</h2>{{ table(s.by_user) }}</div>
+</div>
+<div class="card"><h2>{{ icon('x',18) }}Other blocked queries</h2>
+{% if s.blocked %}<div class="list">{% for e in s.blocked %}<div class="item"><div class="item-main"><div class="item-title">{{ e.user }}<span class="muted small" style="font-weight:500;margin-left:auto">{{ fmt_ts(e.ts) }}</span></div><div class="mono" style="margin-top:6px;word-break:break-word">{{ e.statement }}</div><div class="item-sub">{{ e.reason }}</div></div></div>{% endfor %}</div>
+{% else %}<p class="muted" style="margin:0">None.</p>{% endif %}</div>
+<p class="muted small" style="text-align:center">{{ icon('lock',13) }} The audit log is append-only. Nothing on this page can edit or delete it.</p>
 {% endblock %}

@@ -118,6 +118,17 @@ def home(request: Request):
     return templates.TemplateResponse(request, "home.html", ctx(request, examples=EXAMPLES, views=VIEWS))
 
 
+@app.get("/go")
+def go(q: str = ""):
+    """One search box: order numbers go to the order page, everything else to the partner page."""
+    from fastapi.responses import RedirectResponse
+    from urllib.parse import quote
+    q = q.strip().upper().replace(" ", "")
+    if q.startswith("SO") or (q.isdigit() and len(q) >= 6):
+        return RedirectResponse(f"/order?no={quote('SO' + q if q.isdigit() else q)}", status_code=303)
+    return RedirectResponse(f"/partner?id={quote(q)}", status_code=303)
+
+
 @app.get("/partner", response_class=HTMLResponse)
 def partner(request: Request, id: str = ""):
     pid = id.strip().upper()

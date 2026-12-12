@@ -1,0 +1,26 @@
+{% from "_icons.html" import icon %}
+{# Line result -> status pill. Status color always comes with an icon and a label. #}
+{% macro result_pill(r) -%}
+{%- set r = r or '' -%}
+{%- if r == 'removed' %}<span class="pill crit">{{ icon('x') }}Removed</span>
+{%- elif r == 'reduced' %}<span class="pill warn">{{ icon('down') }}Reduced</span>
+{%- elif r == 'short at pick' %}<span class="pill serious">{{ icon('alert') }}Short at pick</span>
+{%- elif r.startswith('added') %}<span class="pill info">{{ icon('plus') }}Added from comment</span>
+{%- elif r.startswith('placeholder') %}<span class="pill">{{ icon('help') }}Placeholder</span>
+{%- elif r == 'ok' %}<span class="pill good">{{ icon('check') }}OK</span>
+{%- else %}<span class="pill">{{ icon('clock') }}Not processed</span>{% endif -%}
+{%- endmacro %}
+{% macro result_tone(r) -%}
+{%- set r = r or '' -%}{{ 't-rose' if r in ('removed','short at pick') else 't-amber' if r == 'reduced' else 't-blue' if r.startswith('added') else 't-green' }}
+{%- endmacro %}
+{% macro result_icon(r) -%}
+{%- set r = r or '' -%}{{ icon('x') if r == 'removed' else icon('down') if r == 'reduced' else icon('alert') if r == 'short at pick' else icon('plus') if r.startswith('added') else icon('help') }}
+{%- endmacro %}
+{% macro status_pill(s) -%}
+{%- if s == 'Picked' %}<span class="pill good">{{ icon('check') }}{{ s }}</span>
+{%- elif s in ('Released','Confirmed') %}<span class="pill info">{{ icon('clock') }}{{ s }}</span>
+{%- else %}<span class="pill">{{ icon('clock') }}{{ s }}</span>{% endif -%}
+{%- endmacro %}
+{% macro yesno(label, v, ic) -%}
+{%- if v == 'yes' %}<span class="pill good">{{ icon('check') }}{{ label }}</span>{% else %}<span class="pill crit">{{ icon('x') }}No {{ label|lower }}</span>{% endif -%}
+{%- endmacro %}

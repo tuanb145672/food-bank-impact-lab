@@ -1,7 +1,9 @@
-{% extends "base.html" %}{% block body %}
-<div class="card"><h2>Ask Claude</h2>
-<form action="/ask" method="post"><input name="question" value="{{ question }}" placeholder="e.g. Why was P-035's order short?"><button>Ask</button></form></div>
-{% if data %}<div class="card">{% if data.error %}<div class="err">{{ data.error }}</div>{% else %}<div class="answer">{{ data.answer }}</div>{% endif %}
-{% if data.tool_calls %}<h3>Lookups Claude made (all read-only)</h3><ul class="muted">{% for c in data.tool_calls %}<li><b>{{ c.tool }}</b> {{ c.input }}</li>{% endfor %}</ul>{% endif %}
-<p class="muted">Anything meant for a partner is a draft. A staff member checks it before it goes out.</p></div>{% endif %}
+{% extends "base.html" %}{% from "_icons.html" import icon %}{% block body %}
+<h1>Ask Claude</h1><p class="muted" style="margin:0 0 16px">Plain-English questions, answered with the same read-only lookups.</p>
+{% if data %}<div class="list" style="margin-bottom:16px">
+<div class="bubble me">{{ question }}</div>
+{% if data.error %}<div class="err">{{ icon('alert') }}<div>{{ data.error }}</div></div>{% else %}<div class="bubble bot">{{ data.answer }}</div>{% endif %}
+{% if data.tool_calls %}<div class="chips">{% for c in data.tool_calls %}<span class="pill">{{ icon('search') }}{{ c.tool }}{% for k, v in c.input.items() %} {{ v }}{% endfor %}</span>{% endfor %}</div>{% endif %}
+<p class="muted small" style="margin:0">{{ icon('shield',13) }} Every lookup was read-only. Anything meant for a partner is a draft for staff to check.</p></div>{% endif %}
+<form action="/ask" method="post" class="search">{{ icon('spark',20) }}<input name="question" placeholder="Ask about a partner or order…" required><button class="btn">Ask</button></form>
 {% endblock %}

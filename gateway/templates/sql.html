@@ -1,7 +1,13 @@
-{% extends "base.html" %}{% from "_table.html" import result %}{% block body %}
-<div class="card"><h2>One SELECT over the mcp.* views</h2>
-<form action="/sql" method="post"><textarea name="sql" placeholder="SELECT TOP 20 * FROM mcp.orders">{{ sql }}</textarea><button>Run (read-only)</button></form>
-<p class="muted">Views: mcp.available_food, mcp.orders, mcp.order_lines, mcp.delivery_sheets, mcp.partners, mcp.distribution_calendar, mcp.inventory. Anything that isn't a single SELECT is blocked and shows up on the admin page.</p>
-<div class="examples">{% for label, q in examples %}<form action="/sql" method="post"><input type="hidden" name="sql" value="{{ q }}"><button>{{ label }}</button></form>{% endfor %}</div></div>
-{% if data %}<div class="card">{% if data.blocked %}<h2>🛑 Blocked</h2>{% endif %}{{ result(data) }}</div>{% endif %}
+{% extends "base.html" %}{% from "_icons.html" import icon %}{% from "_table.html" import result %}{% block body %}
+<h1>Query the data</h1><p class="muted" style="margin:0 0 16px">One <span class="mono">SELECT</span> over the safe <span class="mono">mcp.*</span> views. Anything that tries to change data is blocked and logged.</p>
+{% if data %}
+{% if data.blocked %}<div class="card blocked"><div class="blocked-head"><span class="blocked-ic">{{ icon('shield',28) }}</span><div><h2 style="margin:0">{{ 'Write attempt blocked' if data.kind == 'write_attempt' else 'Query blocked' }}</h2><div class="muted">{{ data.error.split(': ',1)[1] if ': ' in data.error else data.error }}</div></div></div>
+<p class="small" style="margin:14px 0 0">Nothing reached the database. Staff can see this attempt on the admin page.</p></div>
+{% else %}<div class="card">{{ result(data) }}</div>{% endif %}
+{% endif %}
+<div class="card">
+<form action="/sql" method="post"><textarea class="code" name="sql" spellcheck="false" autocapitalize="off" placeholder="SELECT TOP 20 * FROM mcp.orders">{{ sql }}</textarea>
+<div class="row" style="margin-top:10px;flex-wrap:wrap"><button class="btn">{{ icon('arrow',16) }}Run read-only</button><span class="muted small">Views: orders · order_lines · delivery_sheets · partners · available_food · inventory · distribution_calendar</span></div></form></div>
+<h3>Try one</h3>
+<div class="grid g2">{% for label, q in examples %}<form action="/sql" method="post"><input type="hidden" name="sql" value="{{ q }}"><button class="ex {{ 'danger' if 'blocked' in label }}"><b>{{ icon('shield' if 'blocked' in label else 'arrow',16) }}{{ label }}</b><code>{{ q }}</code></button></form>{% endfor %}</div>
 {% endblock %}

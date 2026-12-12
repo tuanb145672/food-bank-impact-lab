@@ -1,6 +1,15 @@
-{% extends "base.html" %}{% block body %}
-<div class="card" style="text-align:center"><h1>Scan to try it</h1>
-<img src="/qr.svg" alt="QR code for {{ url }}" style="width:min(80vw,420px);height:auto">
-<p class="big" style="font-size:20px">{{ url }}</p>
-<p class="muted">Phone must be on the same Wi-Fi as this computer. Invented sample data, read-only.</p></div>
+{% extends "base.html" %}{% from "_icons.html" import icon %}{% block body %}
+<section class="hero" style="text-align:center;padding:34px 22px">
+  <div class="eyebrow" style="justify-content:center">{{ icon('qr',14) }}Try it on your phone</div>
+  <h1 style="margin:0 auto 18px">Scan to look up a partner's order</h1>
+  <div style="background:#fff;border-radius:22px;padding:18px;display:inline-block;box-shadow:0 12px 40px rgba(0,0,0,.25);position:relative">
+    <img src="/qr.svg" alt="QR code for {{ url }}" style="width:min(70vw,380px);height:auto;display:block"></div>
+  <p class="mono" style="margin:18px auto 0;opacity:.9;font-size:15px;word-break:break-all">{{ url }}</p>
+</section>
+<div class="grid g3">
+  <div class="tile"><span class="tile-ic t-green">{{ icon('qr',22) }}</span><div><b>1 · Scan</b><span>Point your camera at the code.</span></div></div>
+  <div class="tile"><span class="tile-ic t-amber">{{ icon('search',22) }}</span><div><b>2 · Look up</b><span>Try partner P-035 or order SO900236.</span></div></div>
+  <div class="tile"><span class="tile-ic t-rose">{{ icon('shield',22) }}</span><div><b>3 · Try to break it</b><span>Run the delete example in Query. It gets blocked.</span></div></div>
+</div>
+<p class="muted small" style="text-align:center">Invented sample data · read-only · nothing you do here changes anything</p>
 {% endblock %}
