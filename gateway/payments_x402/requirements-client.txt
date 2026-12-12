@@ -1,0 +1,3 @@
+# Only for the demo payer (gateway/payments_x402/demo_payer.py). The server side needs nothing new.
+-r ../../requirements.txt
+solders>=0.27
