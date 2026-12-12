@@ -2,6 +2,7 @@
 # Put the phone demo on a public https address so anyone can scan the QR code, on any network.
 # Sample data only: PUBLIC_DEMO=1 refuses to start against a real database. No sign-in, so stop
 # it (Ctrl+C) when the demo is over. Needs: brew install cloudflared
+# Uses HTTP/2 because guest Wi-Fi often blocks QUIC (UDP).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 command -v cloudflared >/dev/null || { echo "Install cloudflared first: brew install cloudflared"; exit 1; }
@@ -11,7 +12,7 @@ export ADMIN_KEY="${ADMIN_KEY:-$(python3 -c 'import secrets; print(secrets.token
 rm -f var/public_url var/tunnel.log
 
 .venv/bin/python -m gateway.web & WEB=$!
-cloudflared tunnel --no-autoupdate --url "http://localhost:${GATEWAY_WEB_PORT:-8000}" > var/tunnel.log 2>&1 & TUN=$!
+cloudflared tunnel --no-autoupdate --protocol http2 --url "http://localhost:${GATEWAY_WEB_PORT:-8000}" > var/tunnel.log 2>&1 & TUN=$!
 trap 'kill $WEB $TUN 2>/dev/null; rm -f var/public_url; echo "Stopped. The public address is gone."' EXIT INT TERM
 
 for _ in $(seq 1 30); do
